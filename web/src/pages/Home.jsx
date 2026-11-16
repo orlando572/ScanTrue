@@ -14,7 +14,7 @@ const STEPS = [
 const CRITERIA_TEXT = [
   { key: 'bilstm', state: 'Disponible', text: 'Lee la noticia de principio a fin, palabra por palabra, y busca formas de redactar típicas de las noticias falsas.' },
   { key: 'mbert', state: 'Disponible', text: 'Entiende cada palabra según las que la rodean, como lo haría un lector en español. Su opinión es la que más cuenta en el resultado final.' },
-  { key: 'web', state: 'Próximamente', text: 'Buscará en otras fuentes si lo que dice la noticia está confirmado, desmentido o si todavía no hay información.' },
+  { key: 'web', state: 'Disponible', text: 'Busca en otras fuentes si lo que dice la noticia está confirmado, desmentido o si todavía no hay información.' },
 ];
 
 export default function Home({ health }) {
@@ -67,7 +67,7 @@ export default function Home({ health }) {
       <section className="section">
         <div className="section-head">
           <h2 className="display h-page">Las tres revisiones</h2>
-          <span className="label">Dos disponibles · una en camino</span>
+          <span className="label">Las tres disponibles</span>
         </div>
         <div className="grid-3 boot">
           {CRITERIA_TEXT.map((item) => (

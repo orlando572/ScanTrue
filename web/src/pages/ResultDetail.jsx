@@ -88,9 +88,8 @@ export function WebPanel({ verification, footer = null, simple = false }) {
   const color = CRITERIA.web.color;
   const { claims, sources } = verification;
   const off = simple && verification.state === 'none';
-  const wide = verification.state !== 'none';
   return (
-    <article className={`panel${wide ? ' panel--wide' : ''}${off ? ' panel--off' : ''}`} style={{ '--edge': `color-mix(in srgb, ${color} ${off ? 20 : 45}%, var(--color-line))`, '--c': color }}>
+    <article className={`panel${off ? ' panel--off' : ''}`} style={{ '--edge': `color-mix(in srgb, ${color} ${off ? 20 : 45}%, var(--color-line))`, '--c': color }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <CriterionIcon name="web" />
         <div style={{ minWidth: 0, flex: 1 }}>
@@ -100,9 +99,9 @@ export function WebPanel({ verification, footer = null, simple = false }) {
       </div>
       {off ? (
         <>
-          <span className="tag tag--warn" style={{ marginTop: 16 }}>Próximamente</span>
+          <span className="tag" style={{ marginTop: 16 }}>Sin verificar</span>
           <p className="muted" style={{ margin: '10px 0 0' }}>
-            Cuando esté activa, aquí verás si otras fuentes confirman o desmienten lo que dice la noticia.
+            Este análisis no se contrastó con fuentes externas.
           </p>
         </>
       ) : (
@@ -112,54 +111,56 @@ export function WebPanel({ verification, footer = null, simple = false }) {
       )}
       {!simple && verification.state === 'none' && (
         <p className="muted" style={{ margin: 0 }}>
-          Cuando se active, aquí aparecerá si fuentes externas respaldan o contradicen las afirmaciones
-          del texto, con sus enlaces. Por ahora el resultado depende solo de los dos modelos.
+          Este análisis no tiene verificación web: el resultado depende solo de los dos modelos.
         </p>
       )}
       {verification.note && <p className="muted" style={{ margin: 0 }}>{verification.note}</p>}
-      {verification.summary && (
-        <>
-          <p style={{ margin: 0 }}>{verification.summary}</p>
-          <p className="label" style={{ margin: '8px 0 0' }}>
-            Resumen redactado por un modelo de lenguaje: puede equivocarse. Lo comprobable son las afirmaciones y sus fuentes.
-          </p>
-        </>
-      )}
-      {claims.length > 0 && (
-        <div style={{ marginTop: 14 }}>
-          <span className="label">Afirmaciones revisadas</span>
-          <ol className="claims">
-            {claims.map((claim) => (
-              <li key={claim.id}>
-                <span className="chips" style={{ marginBottom: 4 }}>
-                  {claim.verdict && <span className={`tag tone-${claim.verdict.tone}`} style={{ '--tag': 'var(--tone)' }}>{claim.verdict.label}</span>}
-                  {claim.origin && <span className="tag">{claim.origin}</span>}
-                </span>
-                <span>{claim.url ? <a href={claim.url} target="_blank" rel="noopener noreferrer nofollow">{claim.text}</a> : claim.text}</span>
-                {claim.sourceIds.length > 0 && <span className="label" style={{ display: 'block', marginTop: 2 }}>Fuentes: {claim.sourceIds.map((id) => `[${id}]`).join(' ')}</span>}
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
-      {sources.length > 0 && (
-        <div style={{ marginTop: 14 }}>
-          <span className="label">Fuentes consultadas</span>
-          <ul className="sources">
-            {sources.map((source) => (
-              <li key={source.id}>
-                <span className="n" aria-hidden="true">[{source.id}]</span>
-                <span>
-                  {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer nofollow">{source.text}</a> : source.text}
-                  {(source.domain || source.consulted) && (
-                    <span className="label" style={{ display: 'block' }}>{[source.domain, source.consulted && `consultada el ${source.consulted}`].filter(Boolean).join(' · ')}</span>
-                  )}
-                  {source.quote && <q className="quote">{source.quote}</q>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {verification.summary && <p style={{ margin: 0 }}>{verification.summary}</p>}
+      {(verification.summary || claims.length > 0 || sources.length > 0) && (
+        <details style={{ marginTop: 12 }}>
+          <summary className="text-link">Ver detalles</summary>
+          {verification.summary && (
+            <p className="label" style={{ margin: '8px 0 0' }}>
+              Resumen redactado por un modelo de lenguaje: puede equivocarse. Lo comprobable son las afirmaciones y sus fuentes.
+            </p>
+          )}
+          {claims.length > 0 && (
+            <div style={{ marginTop: 14 }}>
+              <span className="label">Afirmaciones revisadas</span>
+              <ol className="claims">
+                {claims.map((claim) => (
+                  <li key={claim.id}>
+                    <span className="chips" style={{ marginBottom: 4 }}>
+                      {claim.verdict && <span className={`tag tone-${claim.verdict.tone}`} style={{ '--tag': 'var(--tone)' }}>{claim.verdict.label}</span>}
+                      {claim.origin && <span className="tag">{claim.origin}</span>}
+                    </span>
+                    <span>{claim.url ? <a href={claim.url} target="_blank" rel="noopener noreferrer nofollow">{claim.text}</a> : claim.text}</span>
+                    {claim.sourceIds.length > 0 && <span className="label" style={{ display: 'block', marginTop: 2 }}>Fuentes: {claim.sourceIds.map((id) => `[${id}]`).join(' ')}</span>}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          {sources.length > 0 && (
+            <div style={{ marginTop: 14 }}>
+              <span className="label">Fuentes consultadas</span>
+              <ul className="sources">
+                {sources.map((source) => (
+                  <li key={source.id}>
+                    <span className="n" aria-hidden="true">[{source.id}]</span>
+                    <span>
+                      {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer nofollow">{source.text}</a> : source.text}
+                      {(source.domain || source.consulted) && (
+                        <span className="label" style={{ display: 'block' }}>{[source.domain, source.consulted && `consultada el ${source.consulted}`].filter(Boolean).join(' · ')}</span>
+                      )}
+                      {source.quote && <q className="quote">{source.quote}</q>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </details>
       )}
       {footer}
     </article>

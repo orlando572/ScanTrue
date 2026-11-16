@@ -103,7 +103,7 @@ function presentSource(item, index) {
 // Tercer criterio: la verificación con fuentes externas (incremento 2).
 export function presentVerification(verification) {
   if (!verification) {
-    return { state: 'none', label: 'Aún no disponible', tone: null, summary: null, note: null, sources: [], claims: [] };
+    return { state: 'none', label: 'Sin verificar', tone: null, summary: null, note: null, sources: [], claims: [] };
   }
   const conclusion = verification.estado === 'completada' ? CONCLUSIONS[verification.conclusion] : null;
   const list = (items, present) => (Array.isArray(items) ? items : []).map(present).filter(Boolean);

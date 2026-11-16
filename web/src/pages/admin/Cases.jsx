@@ -267,7 +267,7 @@ function CaseDetail({ id, onChange, onDecided }) {
         </p>
       </div>
 
-      <div className="grid-3">
+      <div className="case-criteria">
         {view.models.map((item) => (
           <ModelPanel key={item.key} model={item} output={data.resultados?.[item.key]} original={original} />
         ))}
