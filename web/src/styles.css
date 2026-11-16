@@ -184,6 +184,9 @@ select.input { cursor: pointer; }
 .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
 /* La verificación web, con afirmaciones y citas, necesita todo el ancho de la fila. */
 .panel--wide { grid-column: 1 / -1; }
+/* Casos: los dos modelos lado a lado y la verificación web debajo, a todo el ancho. */
+.case-criteria { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.case-criteria > :nth-child(3) { grid-column: 1 / -1; }
 .step-n { font-family: var(--font-display); font-size: 40px; font-weight: 700; line-height: 1; color: transparent; -webkit-text-stroke: 1px var(--accent); }
 .criterion-icon { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--c); color: var(--c); box-shadow: inset 0 0 14px color-mix(in srgb, var(--c) 25%, transparent); }
 .criterion-icon svg { width: 24px; height: 24px; }
@@ -427,7 +430,7 @@ table.data tr[aria-current='true'] td { background: var(--color-panel-2); }
 /* ── Adaptación ────────────────────────────────────────────────────── */
 
 @media (max-width: 900px) {
-  .card, .detail, .cases, .detail-criteria, .dash-grid { grid-template-columns: minmax(0, 1fr); }
+  .card, .detail, .cases, .detail-criteria, .case-criteria, .dash-grid { grid-template-columns: minmax(0, 1fr); }
   .readout { padding: 16px 0 0; border-top: 1px dashed var(--color-line-2); border-left: 0; }
   /* En una columna no hay hueco que llenar: como mucho 4 líneas por fragmento. */
   .fragment--clamp p { -webkit-line-clamp: min(var(--lines, 4), 4); }
