@@ -65,6 +65,16 @@ class PublicAnalysisPage(BaseModel):
     total: int | None = Field(default=None, description="Total con los filtros aplicados.")
 
 
+class PublicRefuted(PublicAnalysis):
+    """Noticia que un administrador confirmó como falsa, con las veces que se consultó."""
+
+    consultas: int = Field(ge=0, description="Análisis de este mismo texto en los últimos 30 días.")
+
+
+class PublicRefutedPage(BaseModel):
+    elementos: list[PublicRefuted]
+
+
 class DomainCount(BaseModel):
     dominio: str
     n: int

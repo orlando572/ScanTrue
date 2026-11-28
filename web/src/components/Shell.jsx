@@ -54,7 +54,9 @@ export function SiteHeader({ health }) {
         </Link>
         <nav className="nav" aria-label="Principal">
           <NavLink to="/" end className={({ isActive }) => (isActive ? 'active' : undefined)}>Inicio</NavLink>
+          <NavLink to="/analizar" className={({ isActive }) => (isActive ? 'active' : undefined)}>Analizar</NavLink>
           <NavLink to="/resultados" className={({ isActive }) => (isActive ? 'active' : undefined)}>Resultados</NavLink>
+          <NavLink to="/desmentidos" className={({ isActive }) => (isActive ? 'active' : undefined)}>Desmentidos</NavLink>
         </nav>
         <ServiceStrip health={health} names={false} />
       </div>

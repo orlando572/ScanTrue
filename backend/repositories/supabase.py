@@ -39,6 +39,8 @@ from backend.schemas.public import (
     PublicAnalysisDetail,
     PublicAnalysisPage,
     PublicModelOutput,
+    PublicRefuted,
+    PublicRefutedPage,
     PublicSummary,
     WebVerification,
 )
@@ -74,6 +76,8 @@ LIST_FRAGMENT_COUNT = 6
 WORD = re.compile(r"\b\w+\b")
 # PostgREST devuelve como máximo 1000 filas por petición en Supabase.
 PAGE_ROWS = 1000
+# Ventana en la que se cuentan las consultas de un desmentido.
+REFUTED_DAYS = 30
 
 
 def web_select(filters: AnalysisFilters | None = None, *, admin: bool = False) -> str:
@@ -701,6 +705,41 @@ class SupabaseRepository:
             elementos=[PublicAnalysis(**self._web_fields(row, detail=False)) for row in rows],
             total=total,
         )
+
+    def list_refuted(self, limit: int, days: int = REFUTED_DAYS) -> PublicRefutedPage:
+        """Noticias que un administrador confirmó como falsas, las más consultadas primero.
+
+        El orden y el recuento los calcula `desmentidos_recientes` (migración 012); aquí solo se
+        leen los casos visibles. Sin la migración no hay desmentidos y la lista queda vacía.
+        """
+        try:
+            ranking = self._request(
+                "POST", "rpc/desmentidos_recientes", admin=True,
+                body={"p_limite": limit, "p_dias": days},
+            ) or []
+        except SupabaseDataError as error:
+            if error.status_code == 404:
+                return PublicRefutedPage(elementos=[])
+            raise
+        if not ranking:
+            return PublicRefutedPage(elementos=[])
+        rows = self._request(
+            "GET", "analisis", admin=True,
+            params=[
+                ("select", web_select()),
+                ("id", f"in.({','.join(str(item['analisis_id']) for item in ranking)})"),
+                ("oculto", "is.false"),
+                ("limit", len(ranking)),
+            ],
+        ) or []
+        by_id = {str(row["id"]): row for row in rows}
+        return PublicRefutedPage(elementos=[
+            PublicRefuted(
+                **self._web_fields(by_id[str(item["analisis_id"])], detail=False),
+                consultas=item["consultas"],
+            )
+            for item in ranking if str(item["analisis_id"]) in by_id
+        ])
 
     def get_public_analysis(self, analysis_id: UUID) -> PublicAnalysisDetail | None:
         rows = self._request(

@@ -440,10 +440,36 @@ table.data tr[aria-current='true'] td { background: var(--color-panel-2); }
 .train-check > span { display: grid; gap: 4px; font-size: 13px; }
 .train-check strong { font-family: var(--font-mono); font-size: 12px; font-weight: 400; letter-spacing: .12em; text-transform: uppercase; }
 
+/* ── Analizar desde la portada ─────────────────────────────────────── */
+
+.analyze { display: flex; flex-direction: column; gap: 14px; }
+.analyze-text { min-height: 180px; font-size: 16px; }
+.analyze-hint { margin: 0; font-size: 13px; color: var(--color-muted); }
+.analyze-hint.is-problem { color: #ffb21e; }
+.analyze-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+/* Medidor de longitud (como el de la extensión): rojo bajo el mínimo, amarillo, verde y dorado al pasarse. */
+.analyze-meter { --m: var(--color-false); display: flex; flex-direction: column; gap: 8px; }
+.analyze-meter--ready { --m: #f5e14a; }
+.analyze-meter--good { --m: var(--color-real); }
+.analyze-meter--full { --m: #e2b13c; }
+.analyze-meter-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.analyze-meter-head .label { color: var(--color-violet); }
+.analyze-meter-head .mono { font-size: 13px; color: var(--color-muted); }
+.analyze-meter-head b { font-weight: 400; color: var(--m); }
+.analyze-track { position: relative; display: flex; gap: 2px; height: 10px; }
+.analyze-track i { flex: 1; background: var(--color-line); }
+.analyze-track i.on { background: var(--m); box-shadow: 0 0 4px var(--m); }
+.analyze-track b { position: absolute; top: -4px; bottom: -4px; width: 2px; translate: -1px 0; background: var(--color-ink); box-shadow: 0 0 4px rgba(242, 242, 245, .7); }
+/* Las tarjetas de los modelos dentro de «Las revisiones»: dos columnas en escritorio. */
+.analyze-models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.analyze-web { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--color-line-2); }
+.analyze-web .criterion-icon { --c: var(--color-blue); width: 36px; height: 36px; opacity: .5; flex: none; }
+.analyze-web .tag { margin-left: auto; }
+
 /* ── Adaptación ────────────────────────────────────────────────────── */
 
 @media (max-width: 900px) {
-  .card, .detail, .cases, .detail-criteria, .detail-criteria--models, .case-criteria, .dash-grid { grid-template-columns: minmax(0, 1fr); }
+  .card, .detail, .cases, .detail-criteria, .detail-criteria--models, .case-criteria, .dash-grid, .analyze-models { grid-template-columns: minmax(0, 1fr); }
   .readout { padding: 16px 0 0; border-top: 1px dashed var(--color-line-2); border-left: 0; }
   /* En una columna no hay hueco que llenar: como mucho 4 líneas por fragmento. */
   .fragment--clamp p { -webkit-line-clamp: min(var(--lines, 4), 4); }
@@ -454,6 +480,7 @@ table.data tr[aria-current='true'] td { background: var(--color-panel-2); }
   .site-header .shell { gap: 12px; }
   .site-header .service-strip { display: none; }
   .nav a { padding-inline: 8px; letter-spacing: .1em; }
+  .nav a.active::after { right: 8px; left: 8px; }
   .panel { padding: 16px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -472,6 +499,15 @@ table.data tr[aria-current='true'] td { background: var(--color-panel-2); }
   .train-core { width: 150px; }
   .calib-level { grid-template-columns: minmax(0, 1fr) 52px 64px; }
   .calib-level .bar, .calib-level .label { grid-column: 1 / -1; }
+}
+
+/* Con tres enlaces en el menú, en pantallas muy angostas solo cabe la marca sin el nombre. */
+@media (max-width: 520px) {
+  .brand > span { display: none; }
+  /* Cuatro enlaces: letra y espacios más chicos para que quepan en 360–375 px. */
+  .nav { gap: 2px; }
+  .nav a { padding-inline: 5px; font-size: 11px; letter-spacing: .02em; }
+  .nav a.active::after { right: 5px; left: 5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

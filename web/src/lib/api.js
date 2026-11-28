@@ -66,6 +66,62 @@ export async function publicApi(path, options) {
   return parse(await send(path, options));
 }
 
+// ── Análisis desde la web ─────────────────────────────────────────
+// Quien pega un texto en la portada no necesita cuenta: la API da una sesión de invitado
+// (la misma que usa la extensión), que se guarda solo en esta pestaña.
+
+const GUEST_KEY = 'scantrue.invitado';
+
+function readGuest() {
+  try {
+    const session = JSON.parse(sessionStorage.getItem(GUEST_KEY) ?? 'null');
+    return session?.access_token ? session : null;
+  } catch { return null; }
+}
+
+function storeGuest(data) {
+  const session = {
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    expiresAt: Date.now() + Number(data.expires_in ?? 0) * 1000,
+  };
+  try { sessionStorage.setItem(GUEST_KEY, JSON.stringify(session)); } catch { /* Sin almacenamiento dura lo que la página. */ }
+  return session;
+}
+
+function forgetGuest() {
+  try { sessionStorage.removeItem(GUEST_KEY); } catch { /* Nada que borrar. */ }
+}
+
+async function guestSession(signal) {
+  const saved = readGuest();
+  if (saved && saved.expiresAt > Date.now() + 60_000) return saved;
+  if (saved?.refresh_token) {
+    try {
+      return storeGuest(await parse(await send('/sesiones/renovar', { method: 'POST', body: { refresh_token: saved.refresh_token }, signal })));
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status === 0) throw error;
+      forgetGuest();
+    }
+  }
+  return storeGuest(await parse(await send('/invitados', { method: 'POST', signal })));
+}
+
+// Analiza un texto con el mismo endpoint que la extensión y devuelve la respuesta de la API.
+// Los modelos pueden tardar: el tiempo de espera es mayor que el de las lecturas.
+export async function analyzeText(text, { signal } = {}) {
+  const attempt = async () => {
+    const session = await guestSession(signal);
+    return send('/analisis', { method: 'POST', body: { texto: text }, token: session.access_token, signal, timeout: 45_000 });
+  };
+  let response = await attempt();
+  if (response.status === 401) {
+    forgetGuest();
+    response = await attempt();
+  }
+  return parse(response);
+}
+
 // ── Sesión del administrador ──────────────────────────────────────
 
 export function getSession() {
