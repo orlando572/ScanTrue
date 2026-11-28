@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import VectorField from './components/VectorField.jsx';
 import { SiteFooter, SiteHeader } from './components/Shell.jsx';
 import { useHealth } from './lib/hooks.js';
+import Analyze from './pages/Analyze.jsx';
 import Home from './pages/Home.jsx';
 import Results from './pages/Results.jsx';
 import ResultDetail from './pages/ResultDetail.jsx';
@@ -32,6 +33,7 @@ export default function App() {
         <main>
           <Routes>
             <Route path="/" element={<Home health={health} />} />
+            <Route path="/analizar" element={<Analyze />} />
             <Route path="/resultados" element={<Results />} />
             <Route path="/resultados/:id" element={<ResultDetail />} />
             <Route path="/admin" element={<AdminLayout />}>

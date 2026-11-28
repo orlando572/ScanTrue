@@ -39,7 +39,8 @@ function readableUrl(url) {
 
 // Lo que respondió y lo que leyó un modelo: su texto es un prefijo del fragmento original.
 // `simple`: versión del detalle público, sin versiones ni términos técnicos (Casos usa la completa).
-export function ModelPanel({ model, output, original, simple = false }) {
+// `compact`: sin la frase de lo que hace el modelo ni el rótulo «Probabilidad de ser falsa» (la página Analizar).
+export function ModelPanel({ model, output, original, simple = false, compact = false }) {
   const split = readSplit(original, output?.texto_modelo);
   const reading = split ? (split.rest ? 'Leyó solo el comienzo: llegó a su límite' : 'Leyó el texto completo') : null;
   return (
@@ -48,7 +49,7 @@ export function ModelPanel({ model, output, original, simple = false }) {
         <CriterionIcon name={model.key} />
         <div style={{ minWidth: 0 }}>
           <h3 className="h-panel" style={{ margin: 0, color: model.color }}>{model.name}</h3>
-          <span className="label">{simple ? ROLES[model.key] : output?.version ?? 'Sin versión registrada'}</span>
+          {!compact && <span className="label">{simple ? ROLES[model.key] : output?.version ?? 'Sin versión registrada'}</span>}
         </div>
       </div>
       {model.percentage ? (
@@ -61,7 +62,7 @@ export function ModelPanel({ model, output, original, simple = false }) {
               </span>
             )}
           </div>
-          {simple && <p className="label" style={{ margin: '0 0 10px' }}>Probabilidad de ser falsa</p>}
+          {simple && !compact && <p className="label" style={{ margin: '0 0 10px' }}>Probabilidad de ser falsa</p>}
           <SegmentBar value={model.value} color={model.color} />
           <p className="label" style={{ margin: '12px 0 0' }}>
             {simple
