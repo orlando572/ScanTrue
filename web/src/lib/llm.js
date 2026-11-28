@@ -6,7 +6,11 @@ export const LIMITS = {
   timeout_segundos: { min: 5, max: 600 },
 };
 
-export const EMPTY_PROVIDER = { nombre: '', base_url: '', modelo: '', clave: '', borrar_clave: false, cuerpo_extra: '' };
+export const NO_THINKING = { thinking: { type: 'disabled' } };
+export const EMPTY_PROVIDER = { nombre: '', base_url: '', modelo: '', clave: '', sin_razonamiento: false };
+
+const sameBody = (body) => JSON.stringify(body) === JSON.stringify(NO_THINKING);
+const trimUrl = (value) => String(value).trim().replace(/\/+$/, '');
 
 export function isHttpUrl(value) {
   try {
@@ -15,7 +19,7 @@ export function isHttpUrl(value) {
   } catch { return false; }
 }
 
-// Un preset rellena la URL, el modelo y, si lo trae (GLM), el cuerpo extra.
+// Un preset rellena la URL, el modelo y el interruptor de razonamiento (lo enciende GLM).
 export function applyPreset(form, preset) {
   if (!preset) return form;
   return {
@@ -23,19 +27,20 @@ export function applyPreset(form, preset) {
     nombre: form.nombre.trim() ? form.nombre : preset.id,
     base_url: preset.base_url || form.base_url,
     modelo: preset.modelo,
-    cuerpo_extra: preset.cuerpo_extra ? JSON.stringify(preset.cuerpo_extra) : '',
+    sin_razonamiento: sameBody(preset.cuerpo_extra),
   };
 }
 
 export function formFromProvider(provider) {
   return {
     nombre: provider.nombre, base_url: provider.base_url, modelo: provider.modelo, clave: '',
-    borrar_clave: false, cuerpo_extra: provider.cuerpo_extra ? JSON.stringify(provider.cuerpo_extra) : '',
+    sin_razonamiento: sameBody(provider.cuerpo_extra),
   };
 }
 
-// Devuelve { errors, payload }; payload solo si no hay errores.
-export function validateProvider(form, { keyAvailable = true } = {}) {
+// Devuelve { errors, payload }; payload solo si no hay errores. `original` es el proveedor que se edita.
+// Un cuerpo extra distinto del conocido (fila antigua) se conserva mientras no se toque el interruptor.
+export function validateProvider(form, { keyAvailable = true, original = null } = {}) {
   const errors = {};
   const nombre = form.nombre.trim();
   const modelo = form.modelo.trim();
@@ -44,26 +49,19 @@ export function validateProvider(form, { keyAvailable = true } = {}) {
   if (!isHttpUrl(form.base_url)) errors.base_url = 'La URL debe empezar con http:// o https://.';
   if (!modelo || modelo.length > 120) errors.modelo = 'Escribe el modelo (hasta 120 caracteres).';
   if (clave && clave.length < 8) errors.clave = 'La clave es demasiado corta.';
-  if (clave && !keyAvailable) errors.clave = 'El servidor no tiene LLM_CONFIG_SECRET: no se pueden guardar claves.';
-  if (clave && form.borrar_clave) errors.clave = 'Elige entre cambiar la clave o borrarla.';
-  let cuerpo = null;
-  if (form.cuerpo_extra.trim()) {
-    try {
-      cuerpo = JSON.parse(form.cuerpo_extra);
-      if (cuerpo === null || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) throw new Error('no es un objeto');
-      if (['model', 'messages', 'stream'].some((key) => key in cuerpo)) {
-        errors.cuerpo_extra = 'El cuerpo extra no puede cambiar model, messages ni stream.';
-      }
-    } catch {
-      errors.cuerpo_extra = 'Debe ser un objeto JSON, por ejemplo {"thinking": {"type": "disabled"}}.';
-    }
+  else if (clave && !keyAvailable) errors.clave = 'El servidor no tiene LLM_CONFIG_SECRET: no se pueden guardar claves.';
+  else if (!clave && !original) errors.clave = 'Escribe la clave de API del proveedor.';
+  else if (!clave && original && trimUrl(form.base_url) !== trimUrl(original.base_url)) {
+    errors.clave = 'Si cambias la URL tienes que volver a escribir la clave.';
   }
   if (Object.keys(errors).length) return { errors, payload: null };
+  const odd = original?.cuerpo_extra && !sameBody(original.cuerpo_extra);
+  const untouched = odd && !form.sin_razonamiento;
   return {
     errors,
     payload: {
-      nombre, base_url: form.base_url.trim().replace(/\/+$/, ''), modelo,
-      clave: clave || null, borrar_clave: Boolean(form.borrar_clave), cuerpo_extra: cuerpo,
+      nombre, base_url: trimUrl(form.base_url), modelo, clave: clave || null,
+      sin_razonamiento: untouched ? null : Boolean(form.sin_razonamiento),
     },
   };
 }
@@ -94,7 +92,7 @@ export function validateParams(form) {
   return Object.keys(errors).length ? { errors, payload: null } : { errors, payload };
 }
 
-const FIELD_NAMES = { nombre: 'nombre', base_url: 'URL', modelo: 'modelo', cuerpo_extra: 'cuerpo extra',
+const FIELD_NAMES = { nombre: 'nombre', base_url: 'URL', modelo: 'modelo', cuerpo_extra: 'modo de razonamiento',
   max_tokens: 'máximo de tokens', timeout_segundos: 'tiempo de espera',
   verificacion_activa: 'interruptor' };
 
@@ -102,7 +100,7 @@ const FIELD_NAMES = { nombre: 'nombre', base_url: 'URL', modelo: 'modelo', cuerp
 export function describeChange(entry) {
   const d = entry.detalle ?? {};
   const name = d.proveedor ? `«${d.proveedor}»` : '';
-  const key = d.clave === 'cambiada' ? 'clave cambiada' : d.clave === 'borrada' ? 'clave borrada' : null;
+  const key = d.clave === 'cambiada' ? 'clave cambiada' : d.clave ? `clave ${d.clave}` : null;
   switch (entry.accion) {
     case 'crear_proveedor': return `Creó el proveedor ${name}${key ? ` (${key})` : ''}`;
     case 'editar_proveedor': {

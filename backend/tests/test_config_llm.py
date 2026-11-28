@@ -97,7 +97,8 @@ class FakeRepository:
 
 
 def provider(**kw):
-    return ProviderIn(**{"nombre": "Groq", "base_url": "https://api.groq.com/openai/v1/", "modelo": "m1", **kw})
+    return ProviderIn(**{"nombre": "Groq", "base_url": "https://api.groq.com/openai/v1/", "modelo": "m1",
+                         "clave": CLAVE, **kw})
 
 
 ADMIN = SimpleNamespace(id="11111111-1111-1111-1111-111111111111", email="admin@x.test", app_metadata={"role": "admin"})
@@ -140,10 +141,10 @@ class ValidationTests(unittest.TestCase):
             with self.assertRaises(ValidationError, msg=field):
                 ParamsIn(**{**ok, field: value})
 
-    def test_cuerpo_extra_no_pisa_lo_reservado(self):
-        with self.assertRaises(ValidationError):
-            provider(cuerpo_extra={"model": "otro"})
-        self.assertEqual(provider(cuerpo_extra={"thinking": {"type": "disabled"}}).cuerpo_extra["thinking"]["type"], "disabled")
+    def test_el_cuerpo_extra_ya_no_es_json_libre(self):
+        # Un campo `cuerpo_extra` enviado a mano se ignora: solo existe el interruptor.
+        self.assertFalse(hasattr(provider(cuerpo_extra={"model": "otro"}), "cuerpo_extra"))
+        self.assertIsNone(provider().sin_razonamiento)
 
     def test_clave_vacia_equivale_a_ninguna(self):
         self.assertIsNone(provider(clave="   ").clave)
@@ -328,26 +329,38 @@ class MutationTests(unittest.TestCase):
             svc.create_provider(provider(clave=CLAVE), ADMIN)
         self.assertEqual(caught.exception.code, "sin_llave_cifrado")
         self.assertEqual(repo.providers, {})
-        svc.create_provider(provider(), ADMIN)  # sin clave sí
-        self.assertEqual(len(repo.providers), 1)
 
-    def test_editar_con_clave_vacia_conserva_y_borrar_la_quita(self):
+    def test_crear_exige_la_clave(self):
+        svc, repo = service()
+        for key in (None, "", "   "):
+            with self.assertRaises(Exception) as caught:
+                svc.create_provider(provider(clave=key), ADMIN)
+            self.assertEqual((caught.exception.code, caught.exception.status), ("clave_obligatoria", 422))
+        self.assertEqual(repo.providers, {})
+
+    def test_el_interruptor_de_razonamiento_escribe_el_cuerpo_conocido(self):
+        svc, repo = service()
+        row = svc.create_provider(provider(sin_razonamiento=True), ADMIN)
+        self.assertEqual(row["cuerpo_extra"], {"thinking": {"type": "disabled"}})
+        self.assertIsNone(svc.create_provider(provider(nombre="B"), ADMIN)["cuerpo_extra"])
+        # Sin tocar (None) se conserva, incluso un JSON distinto de una fila antigua.
+        repo.providers[row["id"]]["cuerpo_extra"] = {"otro": 1}
+        out = svc.update_provider(row["id"], provider(clave=""), ADMIN)
+        self.assertEqual(out["cuerpo_extra"], {"otro": 1})
+        self.assertEqual(svc.update_provider(row["id"], provider(clave="", sin_razonamiento=False), ADMIN)["cuerpo_extra"], None)
+        self.assertEqual(repo.changes_log[-1]["detalle"]["campos"], ["cuerpo_extra"])
+
+    def test_editar_con_clave_vacia_conserva_la_clave(self):
         svc, repo = service()
         row = svc.create_provider(provider(clave=CLAVE), ADMIN)
         cifrada = repo.providers[row["id"]]["clave_cifrada"]
         svc.update_provider(row["id"], provider(modelo="m2", clave=""), ADMIN)
         self.assertEqual(repo.providers[row["id"]]["clave_cifrada"], cifrada)
-        out = svc.update_provider(row["id"], provider(modelo="m2", borrar_clave=True), ADMIN)
-        self.assertFalse(out["tiene_clave"])
-        self.assertIsNone(repo.providers[row["id"]]["clave_cifrada"])
-        with self.assertRaises(Exception) as caught:
-            svc.update_provider(row["id"], provider(clave=CLAVE, borrar_clave=True), ADMIN)
-        self.assertEqual(caught.exception.code, "clave_ambigua")
 
     def test_cambiar_la_url_sin_clave_nueva_borra_la_clave(self):
         svc, repo = service()
         row = svc.create_provider(provider(clave=CLAVE), ADMIN)
-        out = svc.update_provider(row["id"], provider(base_url="https://otro.test/v1"), ADMIN)
+        out = svc.update_provider(row["id"], provider(base_url="https://otro.test/v1", clave=""), ADMIN)
         self.assertFalse(out["tiene_clave"])
         self.assertIsNone(repo.providers[row["id"]]["clave_cifrada"])
         self.assertEqual(repo.changes_log[-1]["detalle"]["clave"], "borrada por cambio de URL")
@@ -390,7 +403,7 @@ class MutationTests(unittest.TestCase):
         svc, repo = service()
         row = svc.create_provider(provider(clave=CLAVE), ADMIN)
         svc.update_provider(row["id"], provider(modelo="m2", clave=CLAVE + "x"), ADMIN)
-        svc.update_provider(row["id"], provider(modelo="m2", borrar_clave=True), ADMIN)
+        svc.update_provider(row["id"], provider(modelo="m2", clave="", base_url="https://otro.test/v1"), ADMIN)
         svc.activate_provider(row["id"], ADMIN)
         svc.save_params(ParamsIn(max_tokens=500, timeout_segundos=60, verificacion_activa=True), ADMIN)
         svc.delete_provider(row["id"], ADMIN)
@@ -399,7 +412,7 @@ class MutationTests(unittest.TestCase):
                                                       "activar_proveedor", "cambiar_parametros", "borrar_proveedor"])
         self.assertTrue(all(c["correo"] == "admin@x.test" and c["usuario_id"] == ADMIN.id for c in log))
         self.assertEqual((log[0]["detalle"]["clave"], log[1]["detalle"]["clave"], log[2]["detalle"]["clave"]),
-                         ("cambiada", "cambiada", "borrada"))
+                         ("cambiada", "cambiada", "borrada por cambio de URL"))
         self.assertEqual(log[1]["detalle"]["campos"], ["modelo"])
         self.assertIn("max_tokens", log[4]["detalle"]["campos"])
         dumped = json.dumps(log)
@@ -457,11 +470,14 @@ class TestConnectionTests(unittest.TestCase):
 
     def test_sin_clave_avisa_antes_de_llamar_salvo_servidor_propio(self):
         svc, repo = self.svc(lambda r: httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]}))
+        # Una fila antigua sin clave (la API ya no deja crearlas).
         row = svc.create_provider(provider(nombre="Gemini"), ADMIN)
+        repo.providers[row["id"]].update(clave_cifrada=None, clave_ultimos4=None)
         result = svc.test_provider(row["id"])
         self.assertEqual((result.ok, result.mensaje), (False, "Este proveedor no tiene clave."))
         self.assertEqual(self.requests, [])
         own = svc.create_provider(provider(nombre="Local", base_url="http://127.0.0.1:8080/v1"), ADMIN)
+        repo.providers[own["id"]].update(clave_cifrada=None, clave_ultimos4=None)
         self.assertTrue(svc.test_provider(own["id"]).ok)
 
     def test_respuesta_que_no_es_json(self):
@@ -549,7 +565,8 @@ class RouteTests(unittest.TestCase):
         response = self.client.post("/admin/llm/proveedores", json=self.body, headers=self.auth)
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json()["detail"]["codigo"], "sin_llave_cifrado")
-        self.assertEqual(self.client.post("/admin/llm/proveedores", json={**self.body, "clave": None}, headers=self.auth).status_code, 201)
+        sin = self.client.post("/admin/llm/proveedores", json={**self.body, "clave": None}, headers=self.auth)
+        self.assertEqual((sin.status_code, sin.json()["detail"]["codigo"]), (422, "clave_obligatoria"))
 
     def test_probar_y_borrar_por_http(self):
         self.svc._transport = httpx.MockTransport(lambda r: httpx.Response(200, json={"choices": [{"message": {"content": '{"ok": true}'}}]}))

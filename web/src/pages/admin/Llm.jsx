@@ -13,14 +13,14 @@ function FieldError({ children }) {
   return children ? <small role="alert" style={{ color: 'var(--color-false)' }}>{children}</small> : null;
 }
 
-function ProviderForm({ initial, editing, presets, keyAvailable, busy, onSave, onCancel }) {
+function ProviderForm({ initial, original, editing, presets, keyAvailable, busy, onSave, onCancel }) {
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
   const set = (patch) => setForm((previous) => ({ ...previous, ...patch }));
 
   function submit(event) {
     event.preventDefault();
-    const result = validateProvider(form, { keyAvailable });
+    const result = validateProvider(form, { keyAvailable, original });
     setErrors(result.errors);
     if (result.payload) onSave(result.payload);
   }
@@ -45,25 +45,18 @@ function ProviderForm({ initial, editing, presets, keyAvailable, busy, onSave, o
       </div>
       <label className="field"><span>URL base (compatible con OpenAI)</span>
         <input className="input" value={form.base_url} placeholder="https://api.ejemplo.com/v1" onChange={(event) => set({ base_url: event.target.value })} />
-        <FieldError>{errors.base_url}</FieldError>
-        {editing && initial.tiene_clave && form.base_url.trim().replace(/\/+$/, '') !== initial.base_url.replace(/\/+$/, '') && (
-          <small className="muted">Si cambias la URL tienes que volver a escribir la clave.</small>
-        )}</label>
-      <label className="field"><span>Clave de API (opcional)</span>
-        <input className="input" type="password" autoComplete="new-password" value={form.clave} disabled={!keyAvailable || form.borrar_clave}
-          placeholder={editing ? 'Vacío: conserva la clave actual' : ''} onChange={(event) => set({ clave: event.target.value })} />
+        <FieldError>{errors.base_url}</FieldError></label>
+      <label className="field"><span>Clave de API</span>
+        <input className="input" type="password" autoComplete="new-password" value={form.clave} disabled={!keyAvailable}
+          onChange={(event) => set({ clave: event.target.value })} />
         <FieldError>{errors.clave}</FieldError>
+        {editing && original?.tiene_clave && <small className="muted">Déjala vacía para conservar la actual (…{original.clave_ultimos4}).</small>}
         {!keyAvailable && <small className="muted">El servidor no tiene LLM_CONFIG_SECRET: no se pueden guardar claves (ver backend/.env.example).</small>}
       </label>
-      {editing && initial.tiene_clave && (
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
-          <input type="checkbox" checked={form.borrar_clave} onChange={(event) => set({ borrar_clave: event.target.checked, clave: '' })} />
-          Borrar la clave guardada
-        </label>
-      )}
-      <label className="field"><span>Cuerpo extra (opcional, JSON)</span>
-        <input className="input" value={form.cuerpo_extra} placeholder='{"thinking": {"type": "disabled"}}' onChange={(event) => set({ cuerpo_extra: event.target.value })} />
-        <FieldError>{errors.cuerpo_extra}</FieldError></label>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+        <input type="checkbox" checked={form.sin_razonamiento} onChange={(event) => set({ sin_razonamiento: event.target.checked })} />
+        Desactivar el modo de razonamiento (recomendado en GLM)
+      </label>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <button type="submit" className="btn btn--small" disabled={busy}>{editing ? 'Guardar cambios' : 'Agregar'}</button>
         <button type="button" className="btn btn--ghost btn--small" disabled={busy} onClick={onCancel}>Cancelar</button>
@@ -236,7 +229,7 @@ export default function Llm() {
           {!editor && <button type="button" className="btn btn--small" disabled={busy} onClick={() => setEditor({ provider: null })}>Agregar proveedor</button>}
         </div>
         {editor && (
-          <ProviderForm key={editor.provider?.id ?? 'nuevo'} initial={editor.provider ? { ...formFromProvider(editor.provider), tiene_clave: editor.provider.tiene_clave } : EMPTY_PROVIDER}
+          <ProviderForm key={editor.provider?.id ?? 'nuevo'} initial={editor.provider ? formFromProvider(editor.provider) : EMPTY_PROVIDER} original={editor.provider}
             editing={Boolean(editor.provider)} presets={data.presets} keyAvailable={data.clave_disponible} busy={busy}
             onSave={save} onCancel={() => setEditor(null)} />
         )}

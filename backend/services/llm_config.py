@@ -30,7 +30,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from backend.core.config import LlmSettings
 from backend.repositories.supabase import SupabaseDataError
-from backend.schemas.llm import ParamsIn, ProbeResult, ProviderIn
+from backend.schemas.llm import NO_THINKING_BODY, ParamsIn, ProbeResult, ProviderIn
 from backend.services.llm_client import LlmClient, LlmError, LlmUnavailable
 
 logger = logging.getLogger(__name__)
@@ -39,7 +39,7 @@ DEFAULT_TTL = 15.0
 PROBE_MAX_TIMEOUT = 30.0
 PROBE_MAX_TOKENS = 32
 DEFAULT_PARAMS = {"max_tokens": 800, "timeout_segundos": 120.0}
-FIELDS = ("nombre", "base_url", "modelo", "cuerpo_extra")
+FIELDS = ("nombre", "base_url", "modelo")
 
 
 class LlmConfigError(Exception):
@@ -187,32 +187,32 @@ class LlmConfigService:
         return [public_provider(row) for row in self.repository.llm_list_providers()]
 
     def create_provider(self, data: ProviderIn, user) -> dict:
+        if not data.clave:
+            raise LlmConfigError("clave_obligatoria", "Escribe la clave de API del proveedor.", 422)
         body = {f: getattr(data, f) for f in FIELDS}
-        detail: dict = {"proveedor": data.nombre}
-        if data.clave:
-            body.update(self._encrypted(data.clave))
-            detail["clave"] = "cambiada"
+        body["cuerpo_extra"] = NO_THINKING_BODY if data.sin_razonamiento else None
+        body.update(self._encrypted(data.clave))
         row = self._write(lambda: self.repository.llm_create_provider(body))
         self.invalidate()
-        self._log(user, "crear_proveedor", detail)
+        self._log(user, "crear_proveedor", {"proveedor": data.nombre, "clave": "cambiada"})
         return public_provider(row)
 
     def update_provider(self, provider_id: UUID, data: ProviderIn, user) -> dict:
         current = self._existing(provider_id)
-        if data.clave and data.borrar_clave:
-            raise LlmConfigError("clave_ambigua", "Elige entre cambiar la clave o borrarla.", 422)
         body = {f: getattr(data, f) for f in FIELDS}
-        changed = [f for f in FIELDS if body[f] != (current.get(f) or None if f == "cuerpo_extra" else current.get(f))]
+        changed = [f for f in FIELDS if body[f] != current.get(f)]
+        if data.sin_razonamiento is not None:
+            body["cuerpo_extra"] = NO_THINKING_BODY if data.sin_razonamiento else None
+            if body["cuerpo_extra"] != (current.get("cuerpo_extra") or None):
+                changed.append("cuerpo_extra")
         detail: dict = {"proveedor": data.nombre, "campos": changed}
         if data.clave:
             body.update(self._encrypted(data.clave))
             detail["clave"] = "cambiada"
-        elif current.get("tiene_clave") and (
-            data.borrar_clave or data.base_url.rstrip("/") != current["base_url"].rstrip("/")
-        ):
+        elif current.get("tiene_clave") and data.base_url.rstrip("/") != current["base_url"].rstrip("/"):
             # Con otra URL la clave guardada no puede reutilizarse: iría a un servidor que no es el suyo.
             body.update(clave_cifrada=None, clave_ultimos4=None)
-            detail["clave"] = "borrada" if data.borrar_clave else "borrada por cambio de URL"
+            detail["clave"] = "borrada por cambio de URL"
         row = self._write(lambda: self.repository.llm_update_provider(provider_id, body))
         if row is None:
             raise self._missing()
