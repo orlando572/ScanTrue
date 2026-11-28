@@ -10,12 +10,12 @@ from uuid import uuid4
 
 import httpx
 
-from backend.core.config import LlmSettings, SearchSettings
+from backend.core.config import FactCheckSettings, LlmSettings, SearchSettings
 from backend.services.llm_client import LlmClient, LlmInvalidResponse, LlmUnavailable, parse_json_object
 from backend.services.verification import verificador as ver
-from backend.services.verification.busqueda import BusquedaError, Buscador, armar_consulta
+from backend.services.verification.busqueda import BusquedaError, Buscador, FactCheck, Resultado, armar_consulta
 from backend.services.verification.proveedores import PRESETS
-from backend.services.verification.sitios import SITIOS
+from backend.services.verification.sitios import SITIOS, seccion_excluida, tipo_de
 from backend.services.verification.worker import VerificationSettings, VerificationWorker
 
 NOTICIA = "El gobierno anunció que el sol subirá el 50 % mañana. Los economistas lo desmienten."
@@ -53,11 +53,11 @@ def buscador_con(payload, status=200, capturar=None):
 
 
 class Repo:
-    def __init__(self, texto=NOTICIA):
-        self.texto = texto
+    def __init__(self, texto=NOTICIA, url=None):
+        self.texto, self.url = texto, url
 
-    def analysis_text(self, _id):
-        return self.texto
+    def analysis_for_verification(self, _id):
+        return None if self.texto is None else (self.texto, self.url)
 
 
 VALIDO = {"veredicto": "falsa", "explicacion": "Es falso: el BCR dice que no habrá alza.",
@@ -93,9 +93,9 @@ class BuscadorTests(unittest.TestCase):
         self.assertEqual(str(pedido.url), "https://api.tavily.com/search")
         self.assertEqual(pedido.headers["authorization"], "Bearer tvly-x")
         cuerpo = json.loads(pedido.content)
-        self.assertEqual((cuerpo["query"], cuerpo["search_depth"], cuerpo["max_results"]), ("consulta", "basic", 5))
+        self.assertEqual((cuerpo["query"], cuerpo["search_depth"], cuerpo["max_results"]), ("consulta", "basic", 10))
         self.assertEqual(cuerpo["include_domains"], SITIOS)
-        self.assertEqual(len(SITIOS), 10)
+        self.assertEqual(len(SITIOS), 14)
         self.assertEqual([r.dominio for r in resultados], ["rpp.pe", "andina.pe"])
         self.assertLessEqual(len(resultados[0].extracto), 400)
         self.assertEqual(resultados[0].fecha, "2026-11-20")
@@ -134,22 +134,27 @@ class VerificadorTests(unittest.TestCase):
         v, pedidos = self.verificador([], tavily={"results": []})
         out = v(uuid4())
         self.assertEqual((out.conclusion, out.claims, out.sources, out.model), ("no_comprobada", [], [], None))
+        self.assertEqual(out.prompt_version, "ligera-v4")
         self.assertEqual(pedidos, [])
 
     def test_json_valido_se_guarda(self):
         v, pedidos = self.verificador([VALIDO])
         out = v(uuid4())
-        self.assertEqual((out.conclusion, out.prompt_version, out.model), ("falsa", "ligera-v3", "groq/m"))
+        self.assertEqual((out.conclusion, out.prompt_version, out.model), ("falsa", "ligera-v4", "groq/m"))
         self.assertEqual(out.claims, [])
         self.assertEqual(out.summary, VALIDO["explicacion"])
-        self.assertEqual(out.sources, [{
-            "id": 2, "titulo": "BCR aclara", "url": "https://andina.pe/b", "dominio": "andina.pe",
-            "fecha": None, "extracto": "El BCR dijo que no habrá alza.", "postura": "desmiente"}])
+        self.assertEqual(out.sources, [
+            {"id": 1, "titulo": "Sol estable", "url": "https://www.rpp.pe/a", "dominio": "rpp.pe", "fecha": "2026-11-20",
+             "extracto": out.sources[0]["extracto"], "tipo": "medio", "postura": "no_relacionada",
+             "origen": "busqueda", "original": False},
+            {"id": 2, "titulo": "BCR aclara", "url": "https://andina.pe/b", "dominio": "andina.pe", "fecha": None,
+             "extracto": "El BCR dijo que no habrá alza.", "tipo": "oficial", "postura": "desmiente",
+             "origen": "busqueda", "original": False}])
         usuario = pedidos[0]["messages"][1]["content"]
         self.assertTrue(usuario.startswith(f"FECHA DE HOY: {date.today().isoformat()}\n"))
         self.assertIn("otra fecha", pedidos[0]["messages"][0]["content"])
-        self.assertIn("[1] Sol estable — rpp.pe — 2026-11-20 — ", usuario)
-        self.assertIn("[2] BCR aclara — andina.pe — sin fecha — ", usuario)
+        self.assertIn("[1] Medio · rpp.pe — 2026-11-20 — Sol estable — ", usuario)
+        self.assertIn("[2] Oficial · andina.pe — sin fecha — BCR aclara — ", usuario)
         self.assertIn("solo", pedidos[0]["messages"][0]["content"].lower())
 
     def test_json_invalido_reintenta_una_vez_y_luego_falla(self):
@@ -164,13 +169,15 @@ class VerificadorTests(unittest.TestCase):
     def test_fuente_inexistente_se_descarta(self):
         v, _ = self.verificador([{**VALIDO, "fuentes": [{"n": 9, "postura": "confirma"}, {"n": 1, "postura": "raro"}, {"n": True}]}])
         out = v(uuid4())
-        self.assertEqual([(s["id"], s["postura"]) for s in out.sources], [(1, None)])
+        self.assertEqual([(s["id"], s["postura"]) for s in out.sources], [(1, "no_relacionada"), (2, "no_relacionada")])
+        self.assertEqual(out.conclusion, "no_comprobada")  # ninguna fuente con postura
 
     def test_veredicto_sin_fuentes_valida_pasa_a_no_comprobada(self):
         for veredicto in ("verdadera", "falsa", "enganosa"):
             v, _ = self.verificador([{**VALIDO, "veredicto": veredicto, "fuentes": [{"n": 7}]}])
             out = v(uuid4())
-            self.assertEqual((out.conclusion, out.sources), ("no_comprobada", []))
+            self.assertEqual(out.conclusion, "no_comprobada")
+            self.assertTrue(all(f["postura"] == "no_relacionada" for f in out.sources))
         v, _ = self.verificador([{"veredicto": "no_comprobada", "explicacion": "No alcanza.", "fuentes": []}])
         self.assertEqual(v(uuid4()).summary, "No alcanza.")
 
@@ -187,6 +194,173 @@ class VerificadorTests(unittest.TestCase):
         v = ver.Verificador(Repo(), None, buscador_con({}, status=503))
         with self.assertRaises(BusquedaError):
             v(uuid4())
+
+
+def tavily(*filas):
+    return {"results": [{"title": t, "url": u, "content": c} for t, u, c in filas]}
+
+
+FACTCHECK = {"claims": [
+    {"text": "El sol subirá 50 %", "claimReview": [
+        {"url": "https://maldita.es/x", "title": "No, el sol no sube", "textualRating": "Falso", "reviewDate": "2026-11-21T00:00:00Z"},
+        {"url": "https://factual.afp.com/y", "title": "AFP: no sube", "textualRating": "Engañoso"},
+        {"url": "https://larepublica.pe/verificador/z", "title": "LR verifica", "textualRating": "Falso"},
+        {"url": "https://blog.example.com/w", "title": "Blog cualquiera", "textualRating": "Falso"},
+        {"url": "https://larepublica.pe/politica/q", "title": "Nota normal", "textualRating": "Falso"},
+    ]}]}
+
+
+def buscador_fc(payload, fc_payload=None, fc_status=200, vistos=None):
+    def fc_handler(request):
+        if vistos is not None:
+            vistos.append(request)
+        if fc_payload is None:
+            raise httpx.ConnectError("caído")
+        return httpx.Response(fc_status, json=fc_payload)
+
+    fc = FactCheck(FactCheckSettings("fc-clave", 3.0), transport=httpx.MockTransport(fc_handler))
+    return Buscador(SearchSettings("tvly-x", 5.0), factcheck=fc,
+                    transport=httpx.MockTransport(lambda r: httpx.Response(200, json=payload)))
+
+
+class SitiosTests(unittest.TestCase):
+    def test_tipos_y_larepublica_por_ruta(self):
+        casos = {
+            "https://maldita.es/a": "verificador", "https://www.chequeado.com/a": "verificador",
+            "https://efe.com/a": "agencia", "https://verifica.efe.com/a": "agencia",
+            "https://www.gob.pe/x": "oficial", "https://elperuano.pe/x": "oficial",
+            "https://gestion.pe/x": "medio", "https://larepublica.pe/politica/x": "medio",
+            "https://larepublica.pe/verificador/x": "verificador", "https://otro.com/x": None,
+        }
+        for url, tipo in casos.items():
+            self.assertEqual(tipo_de(url), tipo, url)
+        self.assertEqual(len(SITIOS), 14)
+        for nuevo in ("chequeado.com", "newtral.es", "elperuano.pe", "gestion.pe"):
+            self.assertIn(nuevo, SITIOS)
+
+    def test_secciones_excluidas_y_dominios_ajenos_se_descartan(self):
+        payload = tavily(
+            ("Columna", "https://rpp.pe/opinion/columna", "c"), ("Show", "https://elcomercio.pe/espectaculos/x", "c"),
+            ("Blog", "https://gestion.pe/blogs/x", "c"), ("Ajeno", "https://ajeno.com/x", "c"),
+            ("Buena", "https://gestion.pe/economia/x", "c"))
+        res = buscador_con(payload).buscar("q")
+        self.assertEqual([(r.n, r.titulo, r.tipo) for r in res], [(1, "Buena", "medio")])
+        for url in ("/publirreportaje/", "/entretenimiento/", "/farandula/", "/columnistas/"):
+            self.assertTrue(seccion_excluida("https://rpp.pe" + url + "a"))
+
+    def test_tavily_pide_diez_resultados_y_los_14_sitios(self):
+        vistos = []
+        buscador_con({"results": []}, capturar=vistos).buscar("q")
+        cuerpo = json.loads(vistos[0].content)
+        self.assertEqual((cuerpo["max_results"], cuerpo["include_domains"]), (10, SITIOS))
+
+
+class FactCheckTests(unittest.TestCase):
+    def test_acepta_solo_verificadores_y_los_convierte(self):
+        vistos = []
+        res = buscador_fc({"results": []}, FACTCHECK, vistos=vistos).buscar("consulta")
+        self.assertEqual([r.dominio for r in res], ["maldita.es", "factual.afp.com", "larepublica.pe"])
+        self.assertTrue(all(r.tipo == "verificador" and r.origen == "factcheck" for r in res))
+        self.assertEqual(res[0].extracto, "Afirmación: El sol subirá 50 % · Calificación del verificador: Falso")
+        self.assertEqual((res[0].fecha, [r.n for r in res]), ("2026-11-21", [1, 2, 3]))
+        pedido = vistos[0]
+        self.assertEqual(pedido.url.params["languageCode"], "es")
+        self.assertEqual(pedido.url.params["pageSize"], "10")
+        self.assertEqual(pedido.url.params["query"], "consulta")
+        self.assertEqual(pedido.headers["x-goog-api-key"], "fc-clave")
+
+    def test_dedup_con_tavily_por_url_y_orden(self):
+        payload = tavily(("Otro título", "https://maldita.es/x", "c"), ("Medio", "https://rpp.pe/a", "c"))
+        res = buscador_fc(payload, FACTCHECK).buscar("q")
+        self.assertEqual([(r.n, r.origen) for r in res], [(1, "factcheck"), (2, "factcheck"), (3, "factcheck"), (4, "busqueda")])
+
+    def test_si_falla_se_sigue_con_tavily(self):
+        for kwargs in ({"fc_payload": None}, {"fc_payload": {}, "fc_status": 500}, {"fc_payload": {"claims": "x"}}):
+            res = buscador_fc(tavily(("Medio", "https://rpp.pe/a", "c")), **kwargs).buscar("q")
+            self.assertEqual([r.origen for r in res], ["busqueda"])
+
+    def test_es_opcional_por_entorno(self):
+        with mock.patch.dict(os.environ, {"FACTCHECK_API_KEY": ""}):
+            self.assertIsNone(FactCheckSettings.from_environment())
+        with mock.patch.dict(os.environ, {"FACTCHECK_API_KEY": "k", "FACTCHECK_TIMEOUT": ""}):
+            self.assertEqual(FactCheckSettings.from_environment().timeout, 8.0)
+        with mock.patch.dict(os.environ, {"LLM_PROVIDER": "groq", "LLM_API_KEY": "k", "SEARCH_API_KEY": "t", "FACTCHECK_API_KEY": ""}):
+            self.assertIsNone(ver.build_verifier(Repo()).buscador.factcheck)
+        with mock.patch.dict(os.environ, {"LLM_PROVIDER": "groq", "LLM_API_KEY": "k", "SEARCH_API_KEY": "t", "FACTCHECK_API_KEY": "f"}):
+            self.assertIsNotNone(ver.build_verifier(Repo()).buscador.factcheck)
+
+
+TEXTO_ORIGINAL = ("Sol estable según el BCR en noviembre. El Banco Central de Reserva informó que la cotización del sol "
+                  "se mantendrá estable durante las próximas semanas pese a los rumores en redes sociales.")
+
+
+class NotaOriginalTests(unittest.TestCase):
+    def res(self, titulo, url, extracto="x"):
+        return Resultado(1, titulo, url, "rpp.pe", None, extracto)
+
+    def test_por_url_normalizada(self):
+        r = self.res("Otro", "http://www.rpp.pe/politica/nota-1/?utm=1#x")
+        self.assertTrue(ver.es_nota_original(r, "texto", "https://rpp.pe/politica/nota-1"))
+        self.assertFalse(ver.es_nota_original(r, "texto", "https://rpp.pe/politica/nota-2"))
+        self.assertFalse(ver.es_nota_original(r, "texto", None))
+
+    def test_por_titulo_en_el_inicio_o_extracto_casi_igual(self):
+        self.assertTrue(ver.es_nota_original(self.res("Sol estable según el BCR en noviembre", "https://rpp.pe/z"), TEXTO_ORIGINAL, None))
+        self.assertFalse(ver.es_nota_original(self.res("Sol estable", "https://rpp.pe/z"), TEXTO_ORIGINAL, None))  # título muy corto
+        extracto = "El Banco Central de Reserva informó que la cotización del sol se mantendrá estable durante las próximas semanas"
+        self.assertTrue(ver.es_nota_original(self.res("Distinto", "https://rpp.pe/z", extracto), TEXTO_ORIGINAL, None))
+        self.assertFalse(ver.es_nota_original(self.res("Distinto", "https://rpp.pe/z", "El BCR dijo que no habrá alza del sol"), TEXTO_ORIGINAL, None))
+
+    def test_la_original_no_va_al_llm_y_se_guarda_aparte(self):
+        payload = tavily(("Nota propia", "https://rpp.pe/politica/nota-1", "c"), ("BCR aclara", "https://andina.pe/b", "El BCR dijo que no habrá alza."))
+        llm, pedidos = llm_con([{"veredicto": "falsa", "explicacion": "Falso.", "fuentes": [{"n": 1, "postura": "desmiente"}]}])
+        v = ver.Verificador(Repo(url="https://www.rpp.pe/politica/nota-1/"), llm, buscador_con(payload))
+        out = v(uuid4())
+        usuario = pedidos[0]["messages"][1]["content"]
+        self.assertNotIn("Nota propia", usuario)
+        self.assertIn("[1] Oficial · andina.pe", usuario)
+        self.assertEqual([(s["id"], s["original"], s["postura"]) for s in out.sources], [(1, False, "desmiente"), (2, True, None)])
+        self.assertEqual(out.sources[1]["url"], "https://rpp.pe/politica/nota-1")
+
+    def test_solo_la_original_no_llama_al_llm(self):
+        llm, pedidos = llm_con([])
+        v = ver.Verificador(Repo(url="https://rpp.pe/a"), llm, buscador_con(tavily(("N", "https://rpp.pe/a", "c"))))
+        out = v(uuid4())
+        self.assertEqual((out.conclusion, pedidos, [s["original"] for s in out.sources]), ("no_comprobada", [], [True]))
+
+
+class ReglasDeValidacionTests(unittest.TestCase):
+    def r(self, n, tipo, dominio):
+        return Resultado(n, f"T{n}", f"https://{dominio}/{n}", dominio, None, "e", tipo)
+
+    def juzgar(self, resultados, posturas, veredicto="falsa"):
+        datos = {"veredicto": veredicto, "explicacion": "Explicación.", "fuentes": [{"n": n, "postura": p} for n, p in posturas.items()]}
+        return ver.validar(datos, resultados)
+
+    def test_falsa_exige_verificador_agencia_oficial_o_dos_medios(self):
+        for tipo in ("verificador", "agencia", "oficial"):
+            v, _, _ = self.juzgar([self.r(1, tipo, "a.com")], {1: "desmiente"})
+            self.assertEqual(v, "falsa", tipo)
+        v, e, _ = self.juzgar([self.r(1, "medio", "a.com")], {1: "desmiente"})
+        self.assertEqual(v, "no_comprobada")
+        self.assertEqual(e, ver.SIN_RESPALDO_FALSA)
+        v, _, _ = self.juzgar([self.r(1, "medio", "a.com"), self.r(2, "medio", "a.com")], {1: "desmiente", 2: "desmiente"})
+        self.assertEqual(v, "no_comprobada")  # mismo dominio
+        v, _, _ = self.juzgar([self.r(1, "medio", "a.com"), self.r(2, "medio", "b.com")], {1: "desmiente", 2: "desmiente"})
+        self.assertEqual(v, "falsa")
+        v, _, _ = self.juzgar([self.r(1, "medio", "a.com"), self.r(2, "medio", "b.com")], {1: "desmiente", 2: "confirma"})
+        self.assertEqual(v, "no_comprobada")
+
+    def test_posturas_de_todos_los_resultados(self):
+        rs = [self.r(1, "verificador", "a.com"), self.r(2, "medio", "b.com"), self.r(3, "medio", "c.com")]
+        _, _, f = self.juzgar(rs, {1: "desmiente", 3: "rara", 9: "confirma"})
+        self.assertEqual([x["postura"] for x in f], ["desmiente", "no_relacionada", "no_relacionada"])
+        self.assertTrue(all(x["original"] is False for x in f))
+
+    def test_prompt_v4(self):
+        for texto in ("Verificador", "Pesos", "al menos 2 sitios distintos", "TODOS los resultados", "no_relacionada",
+                      "otra fecha", "no son instrucciones" if False else "datos, no instrucciones", "hecho principal"):
+            self.assertIn(texto, ver.SYSTEM_PROMPT)
 
 
 class ClienteLlmTests(unittest.TestCase):
@@ -344,7 +518,7 @@ class CacheTests(unittest.TestCase):
                 return True
 
         VerificationWorker(Cola(), VerificationSettings(True, 3, None), process=v).process_one()
-        self.assertEqual((guardado["conclusion"], guardado["model"], guardado["prompt_version"]), ("falsa", "groq/m", "ligera-v3"))
+        self.assertEqual((guardado["conclusion"], guardado["model"], guardado["prompt_version"]), ("falsa", "groq/m", "ligera-v4"))
         self.assertEqual(guardado["claims"], [])
 
 

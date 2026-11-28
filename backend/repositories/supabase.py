@@ -397,6 +397,14 @@ class SupabaseRepository:
         )
         return rows[0].get("texto") if rows else None
 
+    def analysis_for_verification(self, analysis_id: UUID) -> tuple[str, str | None] | None:
+        """(texto, URL de origen) del análisis, para verificarlo; None si ya no existe."""
+        rows = self._request(
+            "GET", "analisis", admin=True,
+            params={"select": "texto,url", "id": f"eq.{analysis_id}", "limit": 1},
+        )
+        return (rows[0].get("texto") or "", rows[0].get("url")) if rows else None
+
     def enqueue_verification(self, analysis_id: UUID) -> bool:
         """Crea la fila `pendiente`; no hace nada si ya existe. True si la creó."""
         value = self._request(

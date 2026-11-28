@@ -196,6 +196,29 @@ class SearchSettings:
         return cls(api_key=api_key, timeout=timeout)
 
 
+@dataclass(frozen=True)
+class FactCheckSettings:
+    """Google Fact Check Tools (opcional). Sin FACTCHECK_API_KEY se omite, sin error."""
+
+    api_key: str
+    timeout: float = 8.0
+
+    @classmethod
+    def from_environment(cls) -> "FactCheckSettings | None":
+        load_dotenv(ENV_FILE, override=False)
+        api_key = os.getenv("FACTCHECK_API_KEY", "").strip()
+        if not api_key:
+            return None
+        raw = os.getenv("FACTCHECK_TIMEOUT", "").strip() or "8"
+        try:
+            timeout = float(raw)
+        except ValueError:
+            raise ValueError("FACTCHECK_TIMEOUT debe ser un número de segundos.") from None
+        if not 0 < timeout <= 60:
+            raise ValueError("FACTCHECK_TIMEOUT debe estar entre 0 y 60 segundos.")
+        return cls(api_key=api_key, timeout=timeout)
+
+
 def web_origins() -> list[str]:
     """Orígenes de la web (web/) que pueden llamar a la API desde el navegador."""
     load_dotenv(ENV_FILE, override=False)
