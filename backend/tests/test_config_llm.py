@@ -133,9 +133,9 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(provider(base_url="http://localhost:8080/v1/").base_url, "http://localhost:8080/v1")
 
     def test_parametros_en_rango(self):
-        ok = dict(temperatura=0.5, max_tokens=800, timeout_segundos=60, verificacion_activa=True)
+        ok = dict(max_tokens=800, timeout_segundos=60, verificacion_activa=True)
         ParamsIn(**ok)
-        for field, value in (("temperatura", 2.1), ("temperatura", -0.1), ("max_tokens", 10),
+        for field, value in (("max_tokens", 10),
                              ("max_tokens", 99999), ("timeout_segundos", 1), ("timeout_segundos", 601)):
             with self.assertRaises(ValidationError, msg=field):
                 ParamsIn(**{**ok, field: value})
@@ -165,8 +165,8 @@ class ResolveTests(unittest.TestCase):
         env = LlmSettings("http://env.test/v1", "m", "k", 30.0, "groq")
         svc, repo = service(env=env)
         params = svc.get_params()
-        self.assertEqual((params["timeout_segundos"], params["temperatura"], params["max_tokens"], params["guardados"]),
-                         (30.0, 0.0, 800, False))
+        self.assertEqual((params["timeout_segundos"], params["max_tokens"], params["guardados"]),
+                         (30.0, 800, False))
         self.assertEqual(svc.overview(True)["parametros"]["timeout_segundos"], 30.0)
         self.assertTrue(svc.overview(True)["verificacion_efectiva"])
         # Con un proveedor activo del panel y sin fila valen los de siempre (120 s).
@@ -189,13 +189,13 @@ class ResolveTests(unittest.TestCase):
 
     def test_los_parametros_y_el_interruptor_de_la_base_mandan(self):
         svc, repo = service()
-        svc.save_params(ParamsIn(temperatura=0.7, max_tokens=500, timeout_segundos=30, verificacion_activa=False), ADMIN)
+        svc.save_params(ParamsIn(max_tokens=500, timeout_segundos=30, verificacion_activa=False), ADMIN)
         resolved = svc.resolve()
         # Sin proveedor activo sigue el env, pero con los parámetros del panel.
         self.assertEqual((resolved.settings.base_url, resolved.settings.temperature, resolved.settings.max_tokens,
-                          resolved.settings.timeout), (ENV.base_url, 0.7, 500, 30.0))
+                          resolved.settings.timeout), (ENV.base_url, 0.0, 500, 30.0))
         self.assertFalse(svc.verification_enabled(True))
-        svc.save_params(ParamsIn(temperatura=0.7, max_tokens=500, timeout_segundos=30, verificacion_activa=True), ADMIN)
+        svc.save_params(ParamsIn(max_tokens=500, timeout_segundos=30, verificacion_activa=True), ADMIN)
         self.assertTrue(svc.verification_enabled(False))
 
     def test_un_cambio_se_aplica_en_la_siguiente_verificacion_sin_reiniciar(self):
@@ -223,9 +223,9 @@ class ResolveTests(unittest.TestCase):
         svc.resolve()
         self.assertEqual(repo.reads, 2)
 
-    def test_la_temperatura_y_los_tokens_llegan_al_cuerpo(self):
+    def test_la_temperatura_es_siempre_0_y_los_tokens_llegan_al_cuerpo(self):
         svc, repo = service()
-        svc.save_params(ParamsIn(temperatura=1.2, max_tokens=300, timeout_segundos=30, verificacion_activa=True), ADMIN)
+        svc.save_params(ParamsIn(max_tokens=300, timeout_segundos=30, verificacion_activa=True), ADMIN)
         bodies = []
 
         def handler(request):
@@ -233,7 +233,7 @@ class ResolveTests(unittest.TestCase):
             return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
 
         ConfiguredLlm(svc, transport=httpx.MockTransport(handler)).complete_json("s", "u")
-        self.assertEqual((bodies[0]["temperature"], bodies[0]["max_tokens"]), (1.2, 300))
+        self.assertEqual((bodies[0]["temperature"], bodies[0]["max_tokens"]), (0.0, 300))
 
     def test_si_la_base_falla_se_conserva_lo_ultimo_o_el_env(self):
         svc, repo = service(ttl=0)
@@ -274,7 +274,7 @@ class SwitchTests(unittest.TestCase):
         queue = SimpleNamespace(enqueue_verification=lambda i: calls.append(i) or True,
                                 claim_verification=lambda *a: calls.append("claim"))
         self.assertTrue(enqueue_new_analysis(queue, settings, uuid4(), svc))  # sin fila: vale el env
-        svc.save_params(ParamsIn(temperatura=0, max_tokens=800, timeout_segundos=60, verificacion_activa=False), ADMIN)
+        svc.save_params(ParamsIn(max_tokens=800, timeout_segundos=60, verificacion_activa=False), ADMIN)
         calls.clear()
         self.assertFalse(enqueue_new_analysis(queue, settings, uuid4(), svc))
         worker = VerificationWorker(queue, settings, process=None,
@@ -282,12 +282,12 @@ class SwitchTests(unittest.TestCase):
         self.assertFalse(worker.enabled)
         self.assertFalse(worker.process_one())
         self.assertEqual(calls, [])  # ni encola ni reclama
-        svc.save_params(ParamsIn(temperatura=0, max_tokens=800, timeout_segundos=60, verificacion_activa=True), ADMIN)
+        svc.save_params(ParamsIn(max_tokens=800, timeout_segundos=60, verificacion_activa=True), ADMIN)
         self.assertTrue(worker.enabled)
 
     def test_la_base_puede_encender_lo_que_el_env_apago(self):
         svc, _ = service()
-        svc.save_params(ParamsIn(temperatura=0, max_tokens=800, timeout_segundos=60, verificacion_activa=True), ADMIN)
+        svc.save_params(ParamsIn(max_tokens=800, timeout_segundos=60, verificacion_activa=True), ADMIN)
         self.assertTrue(svc.verification_enabled(False))
 
 
@@ -392,7 +392,7 @@ class MutationTests(unittest.TestCase):
         svc.update_provider(row["id"], provider(modelo="m2", clave=CLAVE + "x"), ADMIN)
         svc.update_provider(row["id"], provider(modelo="m2", borrar_clave=True), ADMIN)
         svc.activate_provider(row["id"], ADMIN)
-        svc.save_params(ParamsIn(temperatura=1, max_tokens=800, timeout_segundos=60, verificacion_activa=True), ADMIN)
+        svc.save_params(ParamsIn(max_tokens=500, timeout_segundos=60, verificacion_activa=True), ADMIN)
         svc.delete_provider(row["id"], ADMIN)
         log = repo.changes_log
         self.assertEqual([c["accion"] for c in log], ["crear_proveedor", "editar_proveedor", "editar_proveedor",
@@ -401,7 +401,7 @@ class MutationTests(unittest.TestCase):
         self.assertEqual((log[0]["detalle"]["clave"], log[1]["detalle"]["clave"], log[2]["detalle"]["clave"]),
                          ("cambiada", "cambiada", "borrada"))
         self.assertEqual(log[1]["detalle"]["campos"], ["modelo"])
-        self.assertIn("temperatura", log[4]["detalle"]["campos"])
+        self.assertIn("max_tokens", log[4]["detalle"]["campos"])
         dumped = json.dumps(log)
         self.assertNotIn(CLAVE, dumped)
         self.assertNotIn(CLAVE[-4:], dumped)
@@ -496,7 +496,7 @@ class RouteTests(unittest.TestCase):
                 ("post", "/admin/llm/proveedores", self.body), ("put", f"/admin/llm/proveedores/{pid}", self.body),
                 ("delete", f"/admin/llm/proveedores/{pid}", None), ("post", f"/admin/llm/proveedores/{pid}/activar", None),
                 ("post", f"/admin/llm/proveedores/{pid}/probar", None), ("get", "/admin/llm/parametros", None),
-                ("put", "/admin/llm/parametros", {"temperatura": 0, "max_tokens": 800, "timeout_segundos": 60, "verificacion_activa": True}),
+                ("put", "/admin/llm/parametros", {"max_tokens": 800, "timeout_segundos": 60, "verificacion_activa": True}),
                 ("get", "/admin/llm/cambios", None)]
 
     def test_rechaza_sin_sesion_y_a_quien_no_es_administrador(self):
@@ -529,14 +529,14 @@ class RouteTests(unittest.TestCase):
         overview = self.client.get("/admin/llm", headers=self.auth).json()
         self.assertEqual(overview["origen"], "panel")
         self.assertTrue(overview["clave_disponible"])
-        self.assertEqual({p["id"] for p in overview["presets"]}, {"glm", "gemini", "groq", "mistral", "openrouter", "deepseek", "local"})
+        self.assertEqual({p["id"] for p in overview["presets"]}, {"glm", "gemini", "groq", "mistral", "openrouter", "deepseek"})
         self.assertEqual(len(overview["cambios"]), 3)
 
     def test_validaciones_y_errores(self):
         for patch in ({"base_url": "ftp://x"}, {"nombre": ""}, {"modelo": " "}, {"clave": "corta"}):
             self.assertEqual(self.client.post("/admin/llm/proveedores", json={**self.body, **patch}, headers=self.auth).status_code, 422, patch)
         self.assertEqual(self.client.put("/admin/llm/parametros", headers=self.auth, json={
-            "temperatura": 3, "max_tokens": 800, "timeout_segundos": 60, "verificacion_activa": True}).status_code, 422)
+            "max_tokens": 10, "timeout_segundos": 60, "verificacion_activa": True}).status_code, 422)
         self.client.post("/admin/llm/proveedores", json=self.body, headers=self.auth)
         self.assertEqual(self.client.post("/admin/llm/proveedores", json=self.body, headers=self.auth).status_code, 409)
         self.assertEqual(self.client.post(f"/admin/llm/proveedores/{uuid4()}/activar", headers=self.auth).status_code, 404)
@@ -560,10 +560,10 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(self.client.delete(f"/admin/llm/proveedores/{pid}", headers=self.auth).status_code, 204)
 
     def test_parametros_por_http(self):
-        body = {"temperatura": 0.3, "max_tokens": 400, "timeout_segundos": 45, "verificacion_activa": False}
+        body = {"max_tokens": 400, "timeout_segundos": 45, "verificacion_activa": False}
         self.assertEqual(self.client.get("/admin/llm/parametros", headers=self.auth).json()["guardados"], False)
         saved = self.client.put("/admin/llm/parametros", json=body, headers=self.auth).json()
-        self.assertEqual((saved["temperatura"], saved["verificacion_activa"], saved["guardados"]), (0.3, False, True))
+        self.assertEqual((saved["max_tokens"], saved["verificacion_activa"], saved["guardados"]), (400, False, True))
         self.assertEqual(self.client.get("/admin/llm", headers=self.auth).json()["verificacion_efectiva"], False)
 
 

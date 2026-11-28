@@ -74,14 +74,12 @@ class ProviderOut(BaseModel):
 
 
 class ParamsIn(BaseModel):
-    temperatura: float = Field(ge=0, le=2)
     max_tokens: int = Field(ge=64, le=8192)
     timeout_segundos: float = Field(ge=5, le=600)
     verificacion_activa: bool
 
 
 class ParamsOut(BaseModel):
-    temperatura: float
     max_tokens: int
     timeout_segundos: float
     # None: sin fila en la base, así que vale VERIFICATION_ENABLED del .env.

@@ -955,6 +955,7 @@ def llm_overview(service: LlmConfigService = Depends(llm_config_service)) -> Llm
                 PresetOut(id=name, base_url=preset.base_url or "", modelo=preset.model,
                           requiere_clave=preset.needs_key, cuerpo_extra=preset.extra_body)
                 for name, preset in PRESETS.items()
+                if name != "local"  # el panel no ofrece modelos locales
             ],
             clave_disponible=service.key_available,
             verificacion_env=env_enabled,
