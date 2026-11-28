@@ -13,6 +13,8 @@ class CreatedAnalysis(AnalysisResponse):
     id: UUID
     estado_blockchain: Literal["pendiente"] = "pendiente"
     texto_recortado: bool = False
+    # True si el resultado salió de un análisis previo del mismo texto (sin correr los modelos).
+    desde_cache: bool = False
 
 
 class HistoryBase(BaseModel):

@@ -1,6 +1,8 @@
 """Contratos de datos del endpoint de análisis."""
 
+from dataclasses import dataclass, field
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -48,3 +50,16 @@ class AnalysisResponse(BaseModel):
     resultado_unificado: UnifiedResult
     comparacion: Literal["coinciden", "discrepan", "no_disponible"]
     nota: str
+
+
+@dataclass(frozen=True)
+class CachedAnalysis:
+    """Resultado ya guardado de un análisis con la misma huella y los mismos modelos."""
+
+    id: UUID
+    text: str
+    truncated: bool
+    comparacion: str
+    resultados: dict[str, ModelResult]
+    resultado_unificado: UnifiedResult
+    model_texts: dict[str, str] = field(default_factory=dict)

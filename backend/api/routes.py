@@ -1,6 +1,7 @@
 """Análisis autenticado y estado de los servicios."""
 
 from hashlib import sha256
+import logging
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -18,6 +19,7 @@ from backend.services.identity import IdentityService
 from backend.services.verification.worker import enqueue_new_analysis
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def _deployed(request: Request) -> dict[str, str | None]:
@@ -69,6 +71,24 @@ def health(request: Request) -> dict:
     }
 
 
+def _cached_outcome(service, repository, payload: AnalysisRequest):
+    """Resultado de un análisis previo del mismo texto con los mismos modelos activos, o None.
+
+    Un fallo de la caché nunca impide analizar: se sigue con los modelos.
+    """
+    cache_key = getattr(service, "cache_key", None)
+    find = getattr(repository, "find_cached_analysis", None)
+    if cache_key is None or find is None:
+        return None
+    try:
+        key = cache_key(payload)
+        cached = find(*key) if key else None
+        return service.outcome_from_cache(payload, cached) if cached else None
+    except Exception:
+        logger.warning("No se pudo consultar la caché de análisis", exc_info=True)
+        return None
+
+
 @router.post("/analisis", response_model=CreatedAnalysis)
 def analyze(
     payload: AnalysisRequest,
@@ -93,7 +113,7 @@ def analyze(
         )
     user = identity.verify_user(token)
     try:
-        outcome = service.analyze(payload)
+        outcome = _cached_outcome(service, repository, payload) or service.analyze(payload)
     except InvalidAnalysisInput as error:
         raise HTTPException(
             status_code=422,
@@ -122,6 +142,8 @@ def analyze(
         fragments=outcome.fragments,
         truncated=outcome.truncated,
         model_texts=outcome.model_texts,
+        cache_key=outcome.cache_key,
+        cache_de=outcome.cache_de,
     )
     # La verificación web va aparte: se encola después de responder, así nunca retrasa ni
     # hace fallar la respuesta rápida. Lo que no se encole lo recoge el barrido del trabajador.
@@ -137,5 +159,5 @@ def analyze(
         enqueue[0](*enqueue[1:])
     return CreatedAnalysis(
         **outcome.response.model_dump(), id=analysis_id,
-        texto_recortado=outcome.truncated,
+        texto_recortado=outcome.truncated, desde_cache=outcome.desde_cache,
     )
