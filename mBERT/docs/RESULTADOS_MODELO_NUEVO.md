@@ -100,6 +100,18 @@ Se generó el 11 nov 2026 con `mBERT/entrenar.py final`, en `datasets/comun_v1_c
 - El tokenizador guardado da los mismos IDs que el de BETO base en los 2.878 fragmentos del desarrollo.
 - **Actualización (11 nov 2026):** temperatura calibrada (T = 2,1347), una sola semilla (42) y en producción en `datasets/mbert_produccion/modelo/`. Ver [04_CALIBRACION_CONJUNTA.md](../../docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md).
 
+## Reentrenamiento con `comun_v2.0` (issue #19, 28 nov 2026)
+
+BETO con la receta M3b (semilla 42, 3 épocas) sobre `datasets/comun_v2/`, en tres variantes. Validación por fuente, F1 macro por artículo / falsas alarmas:
+
+| Variante | Brazos | F1 (v1) | F2 (FakeDeS) | F3 (Polyglot) | Media F1 | Media falsas alarmas |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| R | `usmsc` | 0,751 / 6,3 % | 0,687 / 25,3 % | 0,733 / 5,9 % | **0,723** | 12,5 % |
+| A | `usmsc` + `satira_v1` | 0,752 / 6,5 % | 0,706 / 24,9 % | 0,698 / 3,4 % | 0,719 | 11,6 % |
+| B | A + `satira_usmsc` | 0,712 / 20,3 % | 0,687 / 34,4 % | 0,554 / 0,8 % | 0,651 | 18,5 % |
+
+La sátira no mejora a BETO (R y A empatan; B empeora, sobre todo en Polyglot). Se eligió R. En la prueba congelada, BETO R sacó F1 0,835 frente a 0,829 de M3b (dentro del ruido) con más falsas alarmas (5,0 % frente a 2,0 %), y la pareja BiLSTM R + BETO R (T = 7,28 y 2,44) quedó en 0,819 frente a 0,826 de la actual. **No se activa nada; sigue M3b.** Informe completo: [`datos_comunes/informes/reentrenar_mbert_comun_v2.md`](../../datos_comunes/informes/reentrenar_mbert_comun_v2.md).
+
 ## Límites
 
 - Las cifras son de validación por fuente dentro del desarrollo. La prueba congelada se evaluará una sola vez, cuando Orlando lo indique.

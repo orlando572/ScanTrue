@@ -49,5 +49,6 @@ Niveles de la extensión con la combinación (por fragmento):
 ## 4. Consecuencias
 
 - La prueba congelada **ya no es inédita**. Cualquier cambio futuro de modelos, pesos o umbral necesitará datos nuevos para evaluarse; no se puede volver a usar esta prueba para elegir.
+- **Segunda lectura (28 de noviembre de 2026, issue #19):** se abrió solo para comparar la pareja nueva (BiLSTM `comun_v2.0_R` + BETO `comun_v2.0_R`, sin sátira) con la actual (B6 + M3b). F1 macro por artículo: 0,819 frente a 0,826 (diferencia -0,007, IC 95 % [-0,036; +0,022]) y falsas alarmas 5,5 % frente a 2,5 %. Incumple el criterio acordado (no bajar el F1 ni subir las falsas alarmas), así que **no se activa** y se mantienen B6 + M3b. Ninguna variante se eligió con esta prueba. Detalle en `datos_comunes/informes/reentrenar_mbert_comun_v2.md`.
 - Las cifras se publican en la extensión (`GET /metricas`) junto con la validación por fuente y un apartado para FalleDesinfo (`datos_comunes/publicar_metricas.py`).
 - El límite principal es la **generalización a medios nuevos**. Para mejorarla harían falta datos de más fuentes, no más ajustes con estas.
