@@ -211,3 +211,25 @@ test('separa lo que leyó un modelo del resto del fragmento', () => {
   assert.equal(share(1, 3), 33);
   assert.equal(share(1, 0), 0);
 });
+
+test('presentComprobacion muestra los cuatro estados con su fecha', async () => {
+  const { presentComprobacion } = await import('../src/lib/presentation.js');
+  const fecha = '2026-11-28T15:04:05Z';
+  const llm = presentComprobacion({ estado: 'comprobada_llm', fecha });
+  assert.equal(llm.label, 'Comprobada por el LLM');
+  assert.equal(llm.tone, 'ok');
+  assert.ok(llm.date);
+  assert.equal(llm.text, `Comprobada por el LLM · ${llm.date}`);
+  const admin = presentComprobacion({ estado: 'comprobada_admin', fecha });
+  assert.equal(admin.text, `Comprobada por un administrador · ${admin.date}`);
+  assert.equal(presentComprobacion({ estado: 'pendiente', fecha: null }).text, 'Pendiente de comprobar');
+  const fail = presentComprobacion({ estado: 'no_comprobada', fecha: null });
+  assert.equal(fail.text, 'No se pudo comprobar');
+  assert.equal(fail.date, null);
+});
+
+test('presentComprobacion devuelve null si el campo falta o es desconocido', async () => {
+  const { presentComprobacion } = await import('../src/lib/presentation.js');
+  for (const value of [undefined, null, {}, { estado: 'otro' }]) assert.equal(presentComprobacion(value), null);
+  assert.equal(presentComprobacion({ estado: 'comprobada_llm', fecha: null }).text, 'Comprobada por el LLM');
+});

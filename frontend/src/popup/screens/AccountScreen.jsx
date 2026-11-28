@@ -71,8 +71,7 @@ export default function AccountScreen({ notice, noticeMs = 6000, onBack, onLogin
     <ScreenHeader title="Cuenta" onBack={onBack} disabled={signingOut} />
 
     {notice?.text && <div key={notice.text} className={`hud-panel hud-panel--amber mt-5${notice.autoHide ? ' notice-timed' : ''}`} style={{ '--notice-ms': `${noticeMs}ms` }} role="status">
-      <span className="hud-code" aria-hidden="true">Mensaje del sistema</span>
-      <p className="notice-panel mt-1">{notice.text}</p>
+      <p className="notice-panel">{notice.text}</p>
       {notice.autoHide && <span className="notice-timer" aria-hidden="true" />}
     </div>}
 

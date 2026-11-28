@@ -1557,3 +1557,95 @@ summary:focus-visible,
   .scan-eye-seg:nth-child(-n + 8) { fill: var(--color-accent); }
   .scan-eye-pulse, .scan-eye-scan { display: none; }
 }
+
+/* ── Notificaciones (P10) y estado de comprobación (issue #20) ───── */
+
+.bell-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  color: var(--color-false);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.notice-row {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 72px;
+  align-items: flex-start;
+  gap: 10px;
+  background: transparent;
+  padding: 12px 8px 12px 10px;
+  text-align: left;
+  cursor: pointer;
+}
+.notice-row:hover,
+.notice-row[aria-expanded='true'] { background: var(--color-surface-2); }
+.notice-row:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.notice-title { font-weight: 400; }
+.notice-row--unread .notice-title { font-weight: 700; }
+.notice-icon {
+  display: grid;
+  width: 36px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: .04em;
+}
+.notice-icon--admin { border-color: var(--color-acid); color: var(--color-acid); }
+.notice-dot { width: 8px; height: 8px; flex: none; margin-top: 8px; background: var(--color-coral); box-shadow: 0 0 6px var(--color-coral); }
+.notice-unread-text { color: var(--color-coral); }
+.notice-chevron { margin-top: 6px; transition: transform .15s ease; }
+.notice-chevron--open { transform: rotate(90deg); }
+.notice-detail { padding: 2px 12px 14px 56px; background: var(--color-surface-2); }
+.notice-conclusion { color: var(--color-ink); font-size: 13px; font-weight: 600; line-height: 20px; }
+
+.notice-switch { display: flex; align-items: center; gap: 10px; color: var(--color-ink); font-size: 14px; cursor: pointer; }
+.notice-switch input {
+  position: relative;
+  width: 38px;
+  height: 20px;
+  flex: none;
+  appearance: none;
+  border: 1px solid var(--color-line-2);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.notice-switch input::after { position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; background: var(--color-muted); content: ''; transition: transform .15s ease; }
+.notice-switch input:checked { border-color: var(--color-accent); }
+.notice-switch input:checked::after { background: var(--color-accent); transform: translateX(18px); }
+.notice-switch input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.notice-switch input:disabled { cursor: wait; opacity: .6; }
+
+/* Etiqueta de estado: cada estado lleva su propio signo, no solo su color. */
+.status-chip {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--chip-color, var(--color-line-2));
+  color: var(--chip-color, var(--color-muted));
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .04em;
+  line-height: 16px;
+  padding: 1px 6px;
+}
+.status-chip::before { margin-right: 6px; content: '○'; }
+.status-chip--comprobada_llm { --chip-color: var(--color-accent); }
+.status-chip--comprobada_llm::before { content: '◆'; }
+.status-chip--comprobada_admin { --chip-color: var(--color-real); }
+.status-chip--comprobada_admin::before { content: '✓'; }
+.status-chip--no_comprobada { --chip-color: var(--color-amber); }
+.status-chip--no_comprobada::before { content: '!'; }
+
+.check-list > div { display: flex; gap: 10px; padding: 4px 0; border-top: 1px dashed var(--color-line-2); font-size: 13px; line-height: 20px; }
+.check-list dt { flex: none; width: 92px; color: var(--color-muted); font-family: var(--font-mono); font-size: 11px; line-height: 20px; }
+.check-list dd { min-width: 0; color: var(--color-ink); overflow-wrap: anywhere; }

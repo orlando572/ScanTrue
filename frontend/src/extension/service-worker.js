@@ -3,6 +3,8 @@ import { deleteHistoryDetail, getHistoryDetail, listHistory } from './history.js
 import { getMyVote, sendVote } from './votes.js';
 import { getPublishedMetrics } from './metrics.js';
 import { closeAccountSession, getAccountState, loginAccount, registerAccount } from './account.js';
+import { NoticeError, getNoticePreferences, getUnreadCount, listNotices, markAllNoticesRead, markNoticeRead, setNoticePreferences } from './notices.js';
+import { handleNotificationClick, handlePush, removePushSubscription, setUnreadBadge, syncPushSubscription } from './push.js';
 import { countWords, hasMixedArticles, isDuplicate, joinFragments, normalizeFragments, pageDomain, samePage, sourceOf } from '../shared/selection.js';
 
 const PENDING_SELECTION = 'pendingSelection';
@@ -14,6 +16,29 @@ const restrictLocalStorage = chrome.storage.local.setAccessLevel({ accessLevel: 
 // Panel lateral por defecto. Si el manifiesto vuelve a declarar `default_popup`, se usa el popup.
 const usesPopup = () => Boolean(chrome.runtime.getManifest?.()?.action?.default_popup);
 chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: !usesPopup() })?.catch?.(() => {});
+
+// Notificaciones push (issue #20). Cada paso es mejor esfuerzo: un fallo no rompe el resto.
+try {
+  self.addEventListener('push', handlePush);
+  self.addEventListener('notificationclick', handleNotificationClick);
+  chrome.runtime.onStartup?.addListener(() => { void syncPushSubscription(); });
+  chrome.runtime.onInstalled?.addListener(() => { void syncPushSubscription(); });
+} catch { /* Sin push, los avisos se ven al abrir el panel. */ }
+
+// Responde al panel con el resultado de una operación de avisos; los invitados reciben `guest`.
+function replyNotice(promise, sendResponse, shape) {
+  promise
+    .then((value) => sendResponse({ ok: true, ...shape(value) }))
+    .catch((error) => sendResponse({ ok: false, guest: error?.code === 'guest', error: error instanceof NoticeError ? error.message : 'No pudimos cargar tus avisos.' }));
+}
+// El número del icono sigue al número que devuelve el servidor.
+function withBadge(promise, pick) {
+  return promise.then((value) => {
+    const count = pick(value);
+    if (Number.isInteger(count)) void setUnreadBadge(count);
+    return value;
+  });
+}
 
 // Si la pestaña en modo selección se recarga, navega o se cierra, su barra desaparece:
 // el modo se da por terminado para que el panel no lo muestre activo para siempre.
@@ -163,6 +188,38 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === 'GET_UNREAD_COUNT' && !sender.tab) {
+    // Cada vez que se abre el panel se renueva la suscripción: si falló antes, se repara sola.
+    void syncPushSubscription();
+    replyNotice(withBadge(getUnreadCount(), (count) => count), sendResponse, (unread) => ({ unread }));
+    return true;
+  }
+
+  if (message?.type === 'LIST_NOTICES' && !sender.tab) {
+    replyNotice(withBadge(listNotices(message.offset), (page) => (message.offset > 0 ? null : page.unread)), sendResponse, (page) => ({ page }));
+    return true;
+  }
+
+  if (message?.type === 'MARK_NOTICE_READ' && !sender.tab) {
+    replyNotice(withBadge(markNoticeRead(message.id), (count) => count), sendResponse, (unread) => ({ unread }));
+    return true;
+  }
+
+  if (message?.type === 'MARK_ALL_NOTICES_READ' && !sender.tab) {
+    replyNotice(withBadge(markAllNoticesRead(), (count) => count), sendResponse, (unread) => ({ unread }));
+    return true;
+  }
+
+  if (message?.type === 'GET_NOTICE_PREFERENCES' && !sender.tab) {
+    replyNotice(getNoticePreferences(), sendResponse, (active) => ({ active }));
+    return true;
+  }
+
+  if (message?.type === 'SET_NOTICE_PREFERENCES' && !sender.tab) {
+    replyNotice(setNoticePreferences(message.active), sendResponse, (active) => ({ active }));
+    return true;
+  }
+
   if (message?.type === 'GET_ACCOUNT_STATE' && !sender.tab) {
     getAccountState()
       .then((account) => sendResponse({ ok: true, account }))
@@ -172,14 +229,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.type === 'REGISTER_ACCOUNT' && !sender.tab) {
     registerAccount(message.email, message.password)
-      .then((account) => sendResponse({ ok: true, account }))
+      .then((account) => {
+        if (account?.kind === 'account') void syncPushSubscription();
+        sendResponse({ ok: true, account });
+      })
       .catch((error) => sendResponse({ ok: false, error: error?.message ?? 'No pudimos crear la cuenta.' }));
     return true;
   }
 
   if (message?.type === 'LOGIN_ACCOUNT' && !sender.tab) {
     loginAccount(message.email, message.password, message.skipGuestTransfer === true)
-      .then((account) => sendResponse({ ok: true, account }))
+      .then((account) => {
+        void syncPushSubscription();
+        sendResponse({ ok: true, account });
+      })
       .catch((error) => sendResponse({
         ok: false,
         error: error?.message ?? 'No pudimos iniciar sesión.',
@@ -189,9 +252,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === 'CLOSE_ACCOUNT_SESSION' && !sender.tab) {
-    closeAccountSession()
+    // La suscripción se borra antes de cerrar la sesión: después ya no hay con qué autenticarla.
+    removePushSubscription()
+      .then(() => closeAccountSession())
       .then((result) => sendResponse({ ok: true, ...result }))
-      .catch((error) => sendResponse({ ok: false, error: error?.message ?? 'No pudimos cerrar la sesión.' }));
+      .catch((error) => {
+        // La sesión sigue abierta: se vuelve a suscribir para no perder los avisos.
+        void syncPushSubscription();
+        void withBadge(getUnreadCount(), (count) => count).catch(() => {});
+        sendResponse({ ok: false, error: error?.message ?? 'No pudimos cerrar la sesión.' });
+      });
     return true;
   }
 

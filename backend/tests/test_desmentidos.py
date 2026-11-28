@@ -81,7 +81,11 @@ class RepositoryTests(unittest.TestCase):
 
         repository.list_refuted(5)
 
-        (method, path, kwargs), (get_method, get_path, get_kwargs) = repository.calls
+        # Tercera consulta (issue #20): el estado «Comprobada» de los casos de la página.
+        (method, path, kwargs), (get_method, get_path, get_kwargs), (_, state_path, state_kwargs) = (
+            repository.calls
+        )
+        self.assertEqual((state_path, state_kwargs["params"]["id"]), ("analisis", f"in.({case})"))
         self.assertEqual((method, path), ("POST", "rpc/desmentidos_recientes"))
         self.assertEqual(kwargs["body"], {"p_limite": 5, "p_dias": REFUTED_DAYS})
         self.assertEqual(REFUTED_DAYS, 30)
