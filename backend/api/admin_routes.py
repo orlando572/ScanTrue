@@ -322,7 +322,7 @@ def create_dataset(
             name,
             (payload.descripcion or "").strip() or None,
             UUID(str(user.id)),
-            build.summary.model_dump(),
+            build.summary.model_dump(mode="json"),
             build_manifest(build),
             [item.model_dump(mode="json", exclude={"id"}) for item in build.items],
         )
