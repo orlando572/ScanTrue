@@ -278,6 +278,8 @@ a.source:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* Mismo alto que el texto: el contenido del resultado queda centrado en vertical. */
 .detail-verdict { display: flex; flex-direction: column; justify-content: center; }
 .detail-verdict > * { flex: none; }
+.detail-text { display: flex; flex-direction: column; }
+.detail-vote { margin-top: auto; }
 /* El texto bajo el número se parte en dos líneas para quedar dentro del círculo punteado. */
 .dial-value .label { max-width: 58%; text-align: center; letter-spacing: .12em; line-height: 1.4; }
 .spectrum:has(.spectrum-ends) { margin-bottom: 22px; }
@@ -466,6 +468,13 @@ table.data tr[aria-current='true'] td { background: var(--color-panel-2); }
 .analyze-web { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--color-line-2); }
 .analyze-web .criterion-icon { --c: var(--color-blue); width: 36px; height: 36px; opacity: .5; flex: none; }
 .analyze-web .tag { margin-left: auto; }
+
+/* ── «¿Estás de acuerdo?» ─────────────────────────────────────────── */
+
+.vote { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--color-line-2); }
+.vote .chips { gap: 8px; }
+.vote .chip { min-width: 64px; justify-content: center; }
+.vote-note { margin: 0; font-size: 13px; }
 
 /* ── Adaptación ────────────────────────────────────────────────────── */
 

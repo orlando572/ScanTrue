@@ -48,6 +48,7 @@ from backend.services.datasets import (
     LegacyVersionError, build_dataset, build_manifest, comun_index, export_csv,
     export_standard_zip, preview_case, standard_csvs,
 )
+from backend.schemas.votes import VoteCounts
 from backend.services.model_registry import (
     MAX_ZIP_BYTES, TYPES, ModelDeploymentManager, ModelVersionError, calibration_for, default_weights,
 )
@@ -98,7 +99,9 @@ def list_cases(
         "respaldada", "contradicha", "fuera_de_contexto", "evidencia_insuficiente",
         "pendiente", "en_proceso", "fallida",
     ] | None = None,
-    orden: Literal["prioridad", "recientes", "antiguos", "mas_falsa", "menos_falsa"] = "prioridad",
+    orden: Literal[
+        "prioridad", "desacuerdo", "recientes", "antiguos", "mas_falsa", "menos_falsa"
+    ] = "prioridad",
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     repository: SupabaseRepository = Depends(service_repository),
@@ -126,6 +129,18 @@ def get_case(
     repository: SupabaseRepository = Depends(service_repository),
 ) -> AdminCaseDetail:
     return _case(repository, analysis_id)
+
+
+@router.get("/casos/{analysis_id}/votos", response_model=VoteCounts)
+def get_case_votes(
+    analysis_id: UUID,
+    repository: SupabaseRepository = Depends(service_repository),
+) -> VoteCounts:
+    """Cuántas personas están de acuerdo y cuántas no con el resultado (solo el panel)."""
+    counts = repository.get_vote_counts(analysis_id)
+    if counts is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    return counts
 
 
 @router.get("/casos/{analysis_id}/estandar", response_model=CaseStandardPreview)

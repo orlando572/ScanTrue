@@ -47,7 +47,11 @@ export const PUBLIC_ORDERS = [
   { value: 'menos_falsa', label: 'Menor salida para falsa' },
 ];
 
-export const ADMIN_ORDERS = [{ value: 'prioridad', label: 'Discrepan primero' }, ...PUBLIC_ORDERS];
+export const ADMIN_ORDERS = [
+  { value: 'prioridad', label: 'Discrepan primero' },
+  { value: 'desacuerdo', label: 'Más desacuerdo primero' },
+  ...PUBLIC_ORDERS,
+];
 
 export const REVIEW_STATES = [
   { value: 'pendiente', label: 'Pendientes' },

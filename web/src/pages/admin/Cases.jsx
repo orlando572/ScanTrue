@@ -28,6 +28,16 @@ function VerificationTag({ view }) {
   return <span className={`tag ${tag}`}>Verif.: {view.verification.label}</span>;
 }
 
+// «¿Estás de acuerdo?»: cuánta gente no está de acuerdo con el resultado del modelo.
+function VotesTag({ votes }) {
+  if (!votes) return null;
+  return (
+    <span className={`tag ${votes.disputed ? 'tag--warn' : ''}`} title={`${votes.inFavor} de acuerdo · ${votes.against} en contra`}>
+      {votes.label}
+    </span>
+  );
+}
+
 function CaseRow({ item, current, onSelect }) {
   const view = presentAnalysis(item);
   return (
@@ -39,6 +49,7 @@ function CaseRow({ item, current, onSelect }) {
             <ReviewTag review={item.revision} />
             <VerificationTag view={view} />
             {item.comparacion === 'discrepan' && <span className="tag tag--warn">Discrepan</span>}
+            <VotesTag votes={view.votes} />
             {item.oculto && <span className="tag tag--fail">Oculto</span>}
           </span>
         </span>
@@ -199,6 +210,7 @@ function CaseDetail({ id, onChange, onDecided }) {
           {view.words && <span>{view.words}</span>}
           <StatusTags view={view} chain={false} />
           <ReviewTag review={data.revision} />
+          <VotesTag votes={view.votes} />
         </div>
         <div style={{ display: 'grid', gap: 14, marginBottom: 18 }}>
           <Verdict view={view} />
