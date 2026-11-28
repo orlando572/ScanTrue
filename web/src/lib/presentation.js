@@ -218,12 +218,23 @@ export function presentAnalysis(item) {
   };
 }
 
-// Qué parte del fragmento original leyó un modelo: su texto es un prefijo del original.
+// Qué parte del fragmento original leyó un modelo. Su texto suele ser un prefijo del original;
+// si la limpieza quitó medios, firmas o enlaces ya no lo es y se busca dónde termina lo leído.
 export function readSplit(original, modelText) {
   if (typeof original !== 'string' || !original) return null;
   if (typeof modelText !== 'string' || !modelText) return null;
-  if (!original.startsWith(modelText)) return { read: modelText, rest: '' };
-  return { read: modelText, rest: original.slice(modelText.length) };
+  if (original.startsWith(modelText)) return { read: modelText, rest: original.slice(modelText.length) };
+  const words = modelText.trim().split(/\s+/);
+  for (const count of [4, 3]) {
+    if (words.length < count) continue;
+    const tail = words.slice(-count).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
+    const found = new RegExp(tail).exec(original);
+    if (found) {
+      const end = found.index + found[0].length;
+      return { read: original.slice(0, end), rest: original.slice(end), cleaned: true };
+    }
+  }
+  return { read: modelText, rest: '', cleaned: true };
 }
 
 export function percent(value) {

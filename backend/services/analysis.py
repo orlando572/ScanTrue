@@ -11,7 +11,7 @@ from bilstm.modelo import TOKEN_PATTERN, tokenize as word_tokenize
 from backend.models.bilstm import BilstmPredictor
 from backend.models.contrato import Combination
 from backend.models.mbert import MbertTokenizer
-from backend.services.text_cleaning import clean_news_text
+from backend.services.text_cleaning import VERSION_LIMPIEZA, clean_for_models, clean_news_text
 from backend.schemas.analysis import (
     AnalysisRequest,
     AnalysisResponse,
@@ -101,6 +101,7 @@ class AnalysisService:
                 return None
             parts.append(f"{name}={version or '-'}")
         parts.append(f"combinacion={self.combination.version}")
+        parts.append(f"limpieza={VERSION_LIMPIEZA}")
         return ";".join(parts)
 
     def cache_key(self, payload: AnalysisRequest) -> tuple[str, str] | None:
@@ -155,19 +156,22 @@ class AnalysisService:
         # Los dos recortes son prefijos del mismo texto: se guarda y se envía el más largo y
         # cada predictor recorta dentro de él lo que le corresponde. Sin BiLSTM desplegado,
         # el texto es el recorte de BETO.
+        # Los modelos leen el texto con la limpieza compartida con el entrenamiento; el texto
+        # original, los fragmentos y la caché siguen usando `text`.
+        model_source = clean_for_models(text)
         model_texts: dict[str, str] = {}
         if self.predictor is not None:
-            model_input, truncated = self._bilstm_prefix(text)
+            model_input, truncated = self._bilstm_prefix(model_source)
             model_texts["bilstm"] = model_input
         else:
-            model_input, truncated = text, None
+            model_input, truncated = model_source, None
         mbert_predictor = self.mbert_predictor
         mbert_prepare_failed = False
         mbert_token_count = None
         if self.mbert_text_policy is not None:
             try:
                 mbert_input, mbert_truncated, mbert_token_count = self.mbert_text_policy.prepare(
-                    text
+                    model_source
                 )
                 model_texts["mbert"] = mbert_input
                 if self.predictor is None:

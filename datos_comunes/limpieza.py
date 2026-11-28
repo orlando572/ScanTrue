@@ -10,6 +10,9 @@ import html
 import re
 import unicodedata
 
+# Se sube cuando cambian los patrones: la API la añade a la huella de la caché de análisis.
+VERSION_LIMPIEZA = "medios_v1"
+
 AGENCIAS = (r"apro|EFE|Efe|AFP|AP|Europa Press|EUROPA PRESS|EP|Reuters|REUTERS|Notimex|"
             r"NOTIMEX|proceso\.com\.mx|CNNMoney|CNN|DPA|dpa|ANSA|Sputnik|RT|Xinhua|"
             r"Prensa Latina|Télam|Telam|Infobae|EL UNIVERSAL|El Universal")
@@ -65,6 +68,63 @@ PATRONES: list[tuple[str, re.Pattern, str]] = [
         r"(?:\s*\(@\w+\))?(?=\s*$|\s+[A-ZÁÉÍÓÚÑ¿¡]|\s*\()"), " "),
     ("con_informacion_de", re.compile(r"\(?Con información de[^.)]{0,60}\)?\.?\s*$"), ""),
 ]
+
+# --------------------------------------------------------------------------- medios y firmas (issue #14)
+# Sensibles a mayúsculas. Los nombres que son palabras comunes (Gestión, Correo, Ojo...) solo se
+# quitan con una atribución delante («según Gestión», «diario Correo»), entre paréntesis o como
+# firma al inicio/fin; ante la duda no se quita.
+_SOLO_NOMBRE = (r"RPP Noticias|RPP|Infobae|Perú ?21|Peru21|Latina Noticias|Exitosa Noticias|"
+                r"América Noticias|Willax Televisión|Willax|Agencia Andina|BBC Mundo|BBC News Mundo|"
+                r"CNN en Español|CNN Español|Radio Sputnik|Sputnik Mundo|HispanTV|[Tt]eleSUR|"
+                r"Diario Uno|Diario Correo|Diario Ojo|Diario Expreso|Diario Gestión|Diario Trome")
+_COMUNES = (r"Gestión|Correo|Expreso|Ojo|Trome|El Comercio|La República|Exitosa|El Peruano|Andina|"
+            r"Latina|Panamericana|ATV|Canal N|América TV|La Razón|Libero|Líbero|Semana")
+_MARCAS = (r"CNN|BBC|RT|Sputnik|Telemundo|Univisión|Univision|Clarín|Milenio|Granma|Cubadebate|"
+           r"El Universal|El País|El Mundo|La Vanguardia|La Nación|Excélsior|Reforma|La Jornada|"
+           r"ABC|El Tiempo|El Financiero|El Economista|Proceso")
+# Marcas que son palabras normales sin artículo («habló en Proceso de paz», «la Reforma agraria»):
+# no se quitan solo por ir tras «a/en/para/vía».
+_MARCAS_PREPOSICION = _MARCAS.replace("|ABC", "").replace("|Reforma", "").replace("|Proceso", "")
+_TODOS = rf"(?:{_COMUNES}|{_MARCAS})"
+_TODOS_SIN_SIGLAS = _TODOS.replace("|ABC", "").replace("|RT", "")  # «(ABC)» puede ser una sigla de libro
+_NO_SEGUIDO = r"(?![\w-])(?!\s+[A-ZÁÉÍÓÚÑ0-9])"  # «El País Vasco», «Sputnik V», «RT-PCR» no son el medio
+_ATRIBUCION = (r"(?:[Ss]egún|[Dd]e acuerdo (?:con|a)|informó|reportó|publicó|adelantó|"
+               r"informa|reporta|[Ee]l (?:diario|periódico|portal|canal|medio|sitio|semanario|rotativo|"
+               r"noticiero)(?: digital| web)?|[Ll]a (?:revista|agencia|cadena|emisora|radio)|"
+               r"[Ee]n (?:una )?(?:nota|entrevista|artículo|reportaje) (?:de|para)|[Rr]adio)")
+_DOMINIOS = (r"elcomercio\.pe|rpp\.pe|infobae\.com|peru21\.pe|larepublica\.pe|gestion\.pe|"
+             r"diariocorreo\.pe|trome\.pe|ojo\.pe|exitosa\.pe|andina\.pe|elperuano\.pe|latina\.pe|"
+             r"americatv\.com\.pe|panamericana\.pe|willax\.pe|libero\.pe|expreso\.com\.pe|"
+             r"elpais\.com|elmundo\.es|eluniversal\.com(?:\.mx)?|milenio\.com|excelsior\.com\.mx|"
+             r"clarin\.com|lanacion\.com\.ar|lavanguardia\.com|abc\.es|marca\.com|eltiempo\.com|"
+             r"cnnespanol\.cnn\.com|bbc\.com(?:/mundo)?|bbc\.co\.uk|sputniknews\.com|mundo\.sputniknews\.com|"
+             r"actualidad\.rt\.com|telesurtv\.net|univision\.com|elfinanciero\.com\.mx|"
+             r"jornada\.com\.mx|eleconomista\.com\.mx|proceso\.com\.mx|semana\.com")
+
+PATRONES_MEDIOS: list[tuple[str, re.Pattern, str]] = [
+    ("medio_dominio", re.compile(rf"(?<![\w@.-])(?:www\.)?(?:{_DOMINIOS})(?![\w-])(?:/[^\s]*)?"), " "),
+    ("firma_redaccion", re.compile(
+        r"(?:\bPor\s+)?(?<![\w])(?:Equipo de )?Redacción(?:\s+(?:de\s+)?(?:[A-ZÁÉÍÓÚÑ][\w.]*|\d+)){1,3}"
+        r"(?=\s*$|\s*[.,;)]|\s+[A-ZÁÉÍÓÚÑ¿¡])|"
+        r"\bPor Redacción\b|(?:^|(?<=[.!?]\s))Escrito por\s+(?:[A-ZÁÉÍÓÚÑ][\wáéíóúñ'-]+\s?){1,4}"
+        r"(?=\s*$|\s*[.,;)]|\s+[A-ZÁÉÍÓÚÑ¿¡])"), " "),
+    ("pie_credito", re.compile(
+        rf"(?:\(\s*)?\b(?:Fuente|Tomado de|Publicad[oa] originalmente en|Nota original (?:de|en)|"
+        rf"Vía|Via|Cortesía de|Copyright(?: ©)?|©)\s*:?\s*(?:{_SOLO_NOMBRE}|{_TODOS}){_NO_SEGUIDO}"
+        rf"(?:\s*\))?\.?|"
+        rf"\bTodos los derechos reservados\.?|\bFuente\s*:\s*(?:[A-ZÁÉÍÓÚÑ][\w.]*\s?){{1,3}}\.?\s*$"),
+     " "),
+    ("medio_nombre", re.compile(rf"(?<![\w-])(?:{_SOLO_NOMBRE}){_NO_SEGUIDO}"), " "),
+    ("medio_atribucion", re.compile(
+        rf"(\b{_ATRIBUCION}) (?:{_TODOS}){_NO_SEGUIDO}|"
+        rf"(\b(?:a|en|para|vía|via)) (?:{_MARCAS_PREPOSICION}){_NO_SEGUIDO}"), r"\1\2 "),
+    ("medio_marco", re.compile(
+        rf"\(\s*{_TODOS_SIN_SIGLAS}\s*\)|"
+        rf"^\s*{_TODOS}\s*[|–—-]\s+|"
+        rf"\s[|–—-]\s*{_TODOS}\s*[.]?\s*$|"
+        rf"(?<=[.!?])\s+{_TODOS}\s*$"), " "),
+]
+PATRONES = PATRONES + PATRONES_MEDIOS
 
 _COMILLAS = re.compile(r"['\"]{2,}")
 _PEGADO_MINUSCULA = re.compile(r"(?<=[a-záéíóúñü]{3})(?=[A-ZÁÉÍÓÚÑ][a-záéíóúñü])")

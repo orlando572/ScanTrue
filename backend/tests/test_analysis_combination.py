@@ -146,6 +146,37 @@ class AnalysisServiceTests(unittest.TestCase):
         with self.assertRaises(InvalidAnalysisInput):
             service.analyze(AnalysisRequest(texto="pocas palabras"))
 
+    def test_los_modelos_leen_el_texto_limpio_y_el_original_no_cambia(self):
+        bilstm, mbert = FakeBilstm(), FakeMbert()
+        bilstm.version, mbert.version = "B", "M"
+        service = AnalysisService(bilstm, mbert_predictor=mbert, mbert_text_policy=FakeMbertPolicy(200),
+                                  combination=combination())
+        cuerpo = " ".join(f"dato{i}" for i in range(130))
+        texto = f"Según Gestión, {cuerpo} Lee más en https://gestion.pe/economia/nota Redacción Perú21"
+        outcome = service.analyze(AnalysisRequest(texto=texto))
+        visto = bilstm.seen[0]
+        for marca in ("Gestión", "https://", "Perú21", "Redacción"):
+            self.assertNotIn(marca, visto)
+        self.assertIn("dato129", visto)
+        self.assertEqual(bilstm.seen, mbert.seen)
+        self.assertEqual(outcome.text, visto)
+        self.assertEqual(outcome.model_texts["bilstm"], visto)
+        # El texto original y la huella de la caché siguen usando el texto sin la limpieza.
+        self.assertIn("Según Gestión", outcome.original_text)
+        self.assertIn("Redacción Perú21", outcome.original_text)
+        self.assertEqual(outcome.cache_key[0], service.cache_key(AnalysisRequest(texto=texto))[0])
+
+    def test_si_la_limpieza_vacia_el_texto_se_usa_el_original(self):
+        from backend.services.text_cleaning import clean_for_models
+        self.assertEqual(clean_for_models("https://gestion.pe/nota"), "https://gestion.pe/nota")
+
+    def test_la_huella_de_modelos_incluye_la_version_de_limpieza(self):
+        from backend.services.text_cleaning import VERSION_LIMPIEZA
+        bilstm = FakeBilstm()
+        bilstm.version = "B"
+        huella = AnalysisService(bilstm, combination=combination()).models_fingerprint()
+        self.assertIn(f"limpieza={VERSION_LIMPIEZA}", huella)
+
     def test_combinacion_por_defecto_es_la_de_produccion(self):
         self.assertEqual(AnalysisService(FakeBilstm()).combination, Combination.load())
 
