@@ -53,6 +53,16 @@ def service_repository(request: Request) -> SupabaseRepository:
     return identity.repository
 
 
+def notice_notifier(request: Request):
+    """Notificador de avisos (issue #20); None si no hay clave de servicio. Se puede reemplazar en pruebas."""
+    return getattr(request.app.state, "notifier", None)
+
+
+def push_settings(request: Request):
+    """Llaves VAPID; None si no están configuradas (sin push)."""
+    return getattr(request.app.state, "push_settings", None)
+
+
 def is_admin(user) -> bool:
     metadata = getattr(user, "app_metadata", None) or {}
     return metadata.get("role") == "admin"

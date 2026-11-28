@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from backend.schemas.analysis import UnifiedResult
+from backend.schemas.comprobacion import Comprobacion
 
 
 class WebVerification(BaseModel):
@@ -52,6 +53,7 @@ class PublicAnalysis(BaseModel):
     resultados: dict[str, PublicModelOutput]
     resultado_unificado: UnifiedResult | None = None
     verificacion_web: WebVerification | None = None
+    comprobacion: Comprobacion = Field(default_factory=Comprobacion)
 
 
 class PublicAnalysisDetail(PublicAnalysis):

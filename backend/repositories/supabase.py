@@ -33,6 +33,8 @@ from backend.schemas.admin import (
     VerificationTracking,
 )
 from backend.schemas.analysis import AnalysisResponse, CachedAnalysis, ModelResult, UnifiedResult
+from backend.schemas.avisos import Notice
+from backend.schemas.comprobacion import Comprobacion
 from backend.schemas.history import HistoryListRecord, HistoryRecord
 from backend.schemas.public import (
     PublicAnalysis,
@@ -45,6 +47,7 @@ from backend.schemas.public import (
     WebVerification,
 )
 from backend.schemas.votes import VoteCounts
+from backend.services.comprobacion import REVIEW_FIELDS, VERIFICATION_FIELDS, build_comprobacion
 
 
 SELECT_HISTORY_BASE = (
@@ -77,6 +80,11 @@ LLM_PROVIDER_COLUMNS = (
     "id,nombre,base_url,modelo,tiene_clave,clave_ultimos4,cuerpo_extra,activo,creado_en,actualizado_en"
 )
 LLM_PARAM_COLUMNS = "max_tokens,timeout_segundos,verificacion_activa,actualizado_en"
+# Estado «Comprobada» (issue #20): verificación y revisión de un análisis, en una sola consulta.
+COMPROBACION_SELECT = (
+    f"verificaciones_web({VERIFICATION_FIELDS}),revisiones({REVIEW_FIELDS})"
+)
+NOTICE_PREVIEW_LENGTH = 160
 # En las listas los fragmentos van abreviados; el detalle los devuelve completos.
 LIST_FRAGMENT_LENGTH = 700
 LIST_FRAGMENT_COUNT = 6
@@ -626,6 +634,165 @@ class SupabaseRepository:
         )
         return UUID(value)
 
+    # ── Estado «Comprobada» y avisos (issue #20; migración 017) ──────
+
+    def comprobaciones(self, analysis_ids: Sequence[UUID | str]) -> dict[str, Comprobacion]:
+        """Estado de la comprobación de cada análisis, con UNA consulta (clave de servicio).
+
+        `verificaciones_web` y `revisiones` solo las lee service_role; por eso se piden aquí, siempre
+        filtrando por los ids que ya devolvió la consulta del usuario.
+        """
+        ids = [str(item) for item in analysis_ids]
+        if not ids:
+            return {}
+        rows = self._request(
+            "GET", "analisis", admin=True,
+            params={
+                "select": f"id,{COMPROBACION_SELECT}",
+                "id": f"in.({','.join(ids)})",
+                "limit": len(ids),
+            },
+        ) or []
+        return {
+            str(row["id"]): build_comprobacion(row.get("verificaciones_web"), row.get("revisiones"))
+            for row in rows
+        }
+
+    def _attach_comprobacion(self, rows: list[dict]) -> None:
+        """Deja en cada fila `_comprobacion` (la web no incrusta las revisiones)."""
+        states = self.comprobaciones([row["id"] for row in rows])
+        for row in rows:
+            row["_comprobacion"] = states.get(str(row["id"]))
+
+    def verification_conclusion(self, analysis_id: UUID) -> str | None:
+        """Conclusión de una verificación completada (para el aviso de una copia)."""
+        rows = self._request(
+            "GET", "verificaciones_web", admin=True,
+            params={
+                "select": "conclusion", "analisis_id": f"eq.{analysis_id}",
+                "estado": "eq.completada", "limit": 1,
+            },
+        )
+        return rows[0].get("conclusion") if rows else None
+
+    def register_notice(self, analysis_id: UUID, kind: str, fingerprint: str) -> UUID | None:
+        """Crea el aviso; None si ya existía, si el dueño es invitado o si tiene los avisos apagados."""
+        value = self._request(
+            "POST", "rpc/registrar_aviso", admin=True,
+            body={"p_analisis_id": str(analysis_id), "p_tipo": kind, "p_huella": fingerprint},
+        )
+        return UUID(value) if value else None
+
+    def notice_owner(self, notice_id: UUID) -> UUID | None:
+        rows = self._request(
+            "GET", "avisos", admin=True,
+            params={"select": "usuario_id", "id": f"eq.{notice_id}", "limit": 1},
+        )
+        return UUID(rows[0]["usuario_id"]) if rows else None
+
+    def unread_notices(self, user_id: UUID) -> int:
+        _rows, total = self._request_page(
+            "avisos",
+            [("select", "id"), ("usuario_id", f"eq.{user_id}"), ("leido_en", "is.null"), ("limit", 1)],
+        )
+        return total or 0
+
+    def list_notices(self, user_id: UUID, limit: int, offset: int) -> tuple[list[Notice], bool]:
+        """Avisos de la persona, los más recientes primero, y si hay más después de esta página."""
+        rows = self._request(
+            "GET", "avisos", admin=True,
+            params={
+                "select": f"id,analisis_id,tipo,creado_en,leido_en,analisis(texto,{COMPROBACION_SELECT})",
+                "usuario_id": f"eq.{user_id}",
+                "order": "creado_en.desc,id.desc",
+                "limit": limit + 1,
+                "offset": offset,
+            },
+        ) or []
+        notices = []
+        for row in rows[:limit]:
+            analysis = _single(row.get("analisis")) or {}
+            notices.append(Notice(
+                id=row["id"], analisis_id=row["analisis_id"], tipo=row["tipo"],
+                creado_en=row["creado_en"], leido=row.get("leido_en") is not None,
+                vista_previa=preview(analysis.get("texto"), NOTICE_PREVIEW_LENGTH),
+                comprobacion=build_comprobacion(
+                    analysis.get("verificaciones_web"), analysis.get("revisiones")
+                ),
+            ))
+        return notices, len(rows) > limit
+
+    def mark_notice_read(self, user_id: UUID, notice_id: UUID) -> None:
+        self._request(
+            "PATCH", "avisos", admin=True,
+            params={"id": f"eq.{notice_id}", "usuario_id": f"eq.{user_id}", "leido_en": "is.null"},
+            body={"leido_en": datetime.now(timezone.utc).isoformat()},
+            prefer="return=minimal",
+        )
+
+    def mark_all_notices_read(self, user_id: UUID) -> None:
+        self._request(
+            "PATCH", "avisos", admin=True,
+            params={"usuario_id": f"eq.{user_id}", "leido_en": "is.null"},
+            body={"leido_en": datetime.now(timezone.utc).isoformat()},
+            prefer="return=minimal",
+        )
+
+    def notices_enabled(self, user_id: UUID) -> bool:
+        """Sin fila, los avisos están activos."""
+        rows = self._request(
+            "GET", "preferencias_avisos", admin=True,
+            params={"select": "activos", "usuario_id": f"eq.{user_id}", "limit": 1},
+        )
+        return bool(rows[0]["activos"]) if rows else True
+
+    def set_notices_enabled(self, user_id: UUID, enabled: bool) -> None:
+        self._request(
+            "POST", "preferencias_avisos", admin=True,
+            params={"on_conflict": "usuario_id"},
+            body={
+                "usuario_id": str(user_id), "activos": enabled,
+                "actualizado_en": datetime.now(timezone.utc).isoformat(),
+            },
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+
+    def save_push_subscription(self, user_id: UUID, endpoint: str, p256dh: str, auth: str) -> None:
+        """Una suscripción por endpoint; si otra cuenta la tenía en el mismo navegador, pasa a esta."""
+        self._request(
+            "POST", "suscripciones_push", admin=True,
+            params={"on_conflict": "endpoint"},
+            body={"usuario_id": str(user_id), "endpoint": endpoint, "p256dh": p256dh, "auth": auth},
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+
+    def delete_push_subscription(self, user_id: UUID, endpoint: str) -> None:
+        self._request(
+            "DELETE", "suscripciones_push", admin=True,
+            params={"usuario_id": f"eq.{user_id}", "endpoint": f"eq.{endpoint}"},
+            prefer="return=minimal",
+        )
+
+    def delete_push_subscription_by_endpoint(self, endpoint: str) -> None:
+        self._request(
+            "DELETE", "suscripciones_push", admin=True,
+            params={"endpoint": f"eq.{endpoint}"}, prefer="return=minimal",
+        )
+
+    def list_push_subscriptions(self, user_id: UUID) -> list[dict]:
+        return self._request(
+            "GET", "suscripciones_push", admin=True,
+            params={"select": "endpoint,p256dh,auth", "usuario_id": f"eq.{user_id}"},
+        ) or []
+
+    def touch_push_subscription(self, endpoint: str) -> None:
+        self._request(
+            "PATCH", "suscripciones_push", admin=True,
+            params={"endpoint": f"eq.{endpoint}"},
+            body={"ultimo_envio": datetime.now(timezone.utc).isoformat()},
+            prefer="return=minimal",
+        )
+
     # ── Web pública ─────────────────────────────────────────────────
 
     @staticmethod
@@ -648,6 +815,11 @@ class SupabaseRepository:
         except Exception:  # Registros antiguos sin resultado unificado completo.
             unified = None
         verification = _single(row.get("verificaciones_web"))
+        # La web y el historial traen el estado ya calculado (`comprobaciones`); el panel lo
+        # saca de lo que incrustó (verificación y revisión).
+        comprobacion = row.get("_comprobacion") or build_comprobacion(
+            verification, row.get("revisiones")
+        )
         fields = {
             "id": row["id"],
             "fecha": row["fecha"],
@@ -674,6 +846,7 @@ class SupabaseRepository:
             },
             "resultado_unificado": unified,
             "verificacion_web": WebVerification(**verification) if verification else None,
+            "comprobacion": comprobacion,
         }
         if detail:
             fields.update(hash_texto=row["hash_texto"], texto=text, texto_original=original)
@@ -712,6 +885,7 @@ class SupabaseRepository:
             ("offset", offset),
         ]
         rows, total = self._request_page("analisis", params)
+        self._attach_comprobacion(rows)
         return PublicAnalysisPage(
             elementos=[PublicAnalysis(**self._web_fields(row, detail=False)) for row in rows],
             total=total,
@@ -743,6 +917,7 @@ class SupabaseRepository:
                 ("limit", len(ranking)),
             ],
         ) or []
+        self._attach_comprobacion(rows)
         by_id = {str(row["id"]): row for row in rows}
         return PublicRefutedPage(elementos=[
             PublicRefuted(
@@ -764,7 +939,10 @@ class SupabaseRepository:
                 ("limit", 1),
             ],
         )
-        return PublicAnalysisDetail(**self._web_fields(rows[0], detail=True)) if rows else None
+        if not rows:
+            return None
+        self._attach_comprobacion(rows)
+        return PublicAnalysisDetail(**self._web_fields(rows[0], detail=True))
 
     def _summary(self, visible_only: bool) -> dict:
         return self._request(

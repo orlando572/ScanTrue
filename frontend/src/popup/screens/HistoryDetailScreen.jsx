@@ -6,7 +6,7 @@ import ResultInsights from '../components/ResultInsights.jsx';
 import HudLoader from '../components/HudLoader.jsx';
 import ScreenHeader, { ChevronIcon } from '../components/ScreenHeader.jsx';
 
-export default function HistoryDetailScreen({ id, onBack, onBreakdown, onLoaded, onDeleted, onDeletingChange }) {
+export default function HistoryDetailScreen({ id, backLabel = 'Volver al historial', onBack, onBreakdown, onLoaded, onDeleted, onDeletingChange }) {
   const [status, setStatus] = useState('loading');
   const [item, setItem] = useState(null);
   const [confirming, setConfirming] = useState(false);
@@ -75,12 +75,12 @@ export default function HistoryDetailScreen({ id, onBack, onBreakdown, onLoaded,
   const shown = status === 'ready' ? presentHistoryDetail(item) : null;
 
   return <section className="screen-boot">
-    <ScreenHeader title="Análisis anterior" backLabel="Volver al historial" onBack={onBack} disabled={deleting}>
+    <ScreenHeader title="Análisis anterior" backLabel={backLabel} onBack={onBack} disabled={deleting}>
       {shown && <p className="hud-readout mt-2 break-words">{shown.date}{shown.domain && <> · <span className="history-domain history-domain--inline">{shown.domain}</span></>}</p>}
     </ScreenHeader>
 
     {status === 'loading' && <HudLoader label="Cargando análisis" code="Abriendo archivo" count={2} />}
-    {status === 'not_found' && <div className="mt-6"><p className="text-sm leading-5 text-muted">Este análisis ya no está disponible</p><button type="button" className="secondary-button mt-5" onClick={onBack}>Volver al historial</button></div>}
+    {status === 'not_found' && <div className="mt-6"><p className="text-sm leading-5 text-muted">Este análisis ya no está disponible</p><button type="button" className="secondary-button mt-5" onClick={onBack}>{backLabel}</button></div>}
     {status === 'error' && <div className="mt-6" role="alert"><p className="text-sm leading-5 text-muted">No pudimos abrir este análisis.</p><button type="button" className="secondary-button mt-5" onClick={load}>Intentar de nuevo</button></div>}
 
     {shown && <>
@@ -94,6 +94,19 @@ export default function HistoryDetailScreen({ id, onBack, onBreakdown, onLoaded,
           <ChevronIcon />
         </button>}
       </div>
+
+      {shown.check && <div className="hud-panel check-block mt-4" aria-labelledby="check-title">
+        <span className="hud-code hud-code--accent" aria-hidden="true">Comprobación</span>
+        <h2 id="check-title" className="sr-only">Comprobación</h2>
+        <p className={`status-chip status-chip--${shown.check.state} mt-2`}>{shown.check.label}</p>
+        <dl className="check-list mt-3">
+          <div><dt>Comprobó</dt><dd>{shown.check.author}</dd></div>
+          {shown.check.date && <div><dt>Fecha</dt><dd>{shown.check.date}</dd></div>}
+          {shown.check.conclusion && <div><dt>Conclusión</dt><dd>{shown.check.conclusion}</dd></div>}
+          {shown.check.llmConclusion && <div><dt>Según el LLM</dt><dd>{shown.check.llmConclusion}</dd></div>}
+        </dl>
+        {shown.check.summary && <p className="mt-3 text-[12px] leading-[18px] text-muted">{shown.check.summary}</p>}
+      </div>}
 
       {!confirming ? <button ref={deleteButton} type="button" className="secondary-button delete-button mt-7" onClick={() => setConfirming(true)}>Eliminar análisis</button>
         : <div className="delete-confirmation hud-panel mt-7" role="dialog" aria-labelledby="delete-title" onKeyDown={(event) => { if (event.key === 'Escape') cancelDelete(); }}>
