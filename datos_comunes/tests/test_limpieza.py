@@ -75,10 +75,13 @@ class MediosYFirmasTests(unittest.TestCase):
         self.assertQuita("El plan sigue en pie. Fuente: BBC, Gerald Brown", "pie_credito", ["BBC", "Fuente"], ["Gerald"])
         self.assertQuita("Texto de la nota. Publicado originalmente en El Comercio.", "pie_credito", ["Comercio"])
         self.assertQuita("Texto de la nota. Todos los derechos reservados.", "pie_credito", ["derechos"])
+        self.assertQuita("Texto de la nota. Fuente: Infobae.", "pie_credito", ["Infobae", "Fuente"])
         self.assertQuita("Texto de la nota. (Fuente: Exitosa)", "pie_credito", ["Exitosa", "Fuente"])
 
     def test_palabras_comunes_no_cambian(self):
         for texto in (
+            "La tasa subió un 3 por ciento. Fuente: INEI.",
+            "La tasa subió un 3 por ciento. Fuente: Ministerio de Salud.",
             "La gestión del gobierno fue criticada por el congreso.",
             "Envíe el correo electrónico a la oficina.",
             "El comercio ambulatorio crece en la ciudad.",

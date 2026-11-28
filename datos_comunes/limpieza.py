@@ -112,7 +112,7 @@ PATRONES_MEDIOS: list[tuple[str, re.Pattern, str]] = [
         rf"(?:\(\s*)?\b(?:Fuente|Tomado de|Publicad[oa] originalmente en|Nota original (?:de|en)|"
         rf"Vía|Via|Cortesía de|Copyright(?: ©)?|©)\s*:?\s*(?:{_SOLO_NOMBRE}|{_TODOS}){_NO_SEGUIDO}"
         rf"(?:\s*\))?\.?|"
-        rf"\bTodos los derechos reservados\.?|\bFuente\s*:\s*(?:[A-ZÁÉÍÓÚÑ][\w.]*\s?){{1,3}}\.?\s*$"),
+        rf"\bTodos los derechos reservados\.?"),
      " "),
     ("medio_nombre", re.compile(rf"(?<![\w-])(?:{_SOLO_NOMBRE}){_NO_SEGUIDO}"), " "),
     ("medio_atribucion", re.compile(
