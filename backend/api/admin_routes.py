@@ -94,7 +94,8 @@ def list_cases(
         "todos", "pendiente", "revisado", "aprobado", "corregido", "descartado"
     ] = "todos",
     verificacion: Literal[
-        "sin_verificar", "respaldada", "contradicha", "fuera_de_contexto", "evidencia_insuficiente",
+        "sin_verificar", "verdadera", "falsa", "enganosa", "no_comprobada",
+        "respaldada", "contradicha", "fuera_de_contexto", "evidencia_insuficiente",
         "pendiente", "en_proceso", "fallida",
     ] | None = None,
     orden: Literal["prioridad", "recientes", "antiguos", "mas_falsa", "menos_falsa"] = "prioridad",

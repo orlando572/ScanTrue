@@ -46,7 +46,7 @@ class FilterTests(unittest.TestCase):
             self.assertIn("verificaciones_web!inner(", web_select(AnalysisFilters(verificacion=state), admin=True))
 
     def test_las_conclusiones_y_sin_verificar_siguen_igual(self):
-        self.assertIn(("verificaciones_web.conclusion", "eq.contradicha"), filter_params(AnalysisFilters(verificacion="contradicha")))
+        self.assertIn(("verificaciones_web.conclusion", "in.(falsa,contradicha)"), filter_params(AnalysisFilters(verificacion="contradicha")))
         self.assertIn(("verificaciones_web", "is.null"), filter_params(AnalysisFilters(verificacion="sin_verificar")))
         self.assertNotIn("!inner", web_select(AnalysisFilters(verificacion="sin_verificar")))
 

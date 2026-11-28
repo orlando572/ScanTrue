@@ -2,7 +2,7 @@
 
 Sigue el diseño del trabajador de blockchain: reclama un caso con `for update skip locked`,
 lo procesa y guarda el resultado; si falla, lo devuelve a la cola con espera creciente o lo deja
-`fallida` con su causa (D11). `process` es la verificación real (`case.CaseVerifier`); el resultado
+`fallida` con su causa (D11). `process` es la verificación real (`verificador.Verificador`); el resultado
 fijo `placeholder_process` de la Fase 2 solo sirve para probar la cola.
 
 Se puede **pausar** sin perder la cola (docs/llm/PLAN_INCREMENTO_2.md, 4.7): en pausa no reclama
@@ -60,7 +60,7 @@ class QueueRepository(Protocol):
 def placeholder_process(analysis_id: UUID) -> VerificationOutcome:
     """Resultado fijo de la Fase 2: deja claro que no es una verificación real."""
     return VerificationOutcome(
-        conclusion="evidencia_insuficiente",
+        conclusion="no_comprobada",
         summary="Resultado de prueba de la cola (Fase 2): no es una verificación real.",
         claims=[],
         sources=[],

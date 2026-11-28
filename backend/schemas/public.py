@@ -13,11 +13,13 @@ class WebVerification(BaseModel):
     """Tercer criterio (incremento 2). Mientras no exista, el campo llega como null."""
 
     estado: Literal["pendiente", "en_proceso", "completada", "fallida"]
+    # Los cuatro últimos son de la versión 1 (registros antiguos).
     conclusion: Literal[
-        "respaldada", "contradicha", "fuera_de_contexto", "evidencia_insuficiente"
+        "verdadera", "falsa", "enganosa", "no_comprobada",
+        "respaldada", "contradicha", "fuera_de_contexto", "evidencia_insuficiente",
     ] | None = None
     resumen: str | None = None
-    afirmaciones: list = Field(default_factory=list)
+    afirmaciones: list | None = Field(default_factory=list)
     fuentes: list = Field(default_factory=list)
     modelo_llm: str | None = None
     actualizado_en: datetime | None = None
