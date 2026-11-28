@@ -1,4 +1,4 @@
--- Deshace backend/db/migrations/012_verificacion_ligera.sql.
+-- Deshace backend/db/migrations/013_verificacion_ligera.sql.
 -- ATENCIÓN: las filas con los valores nuevos (verdadera, falsa, enganosa, no_comprobada) no
 -- cumplen la restricción antigua; se convierten a su equivalente de la versión 1 antes de
 -- restaurarla (la distinción entre «verdadera» y «respaldada», etc. se pierde).

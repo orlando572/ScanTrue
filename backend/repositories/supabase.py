@@ -440,7 +440,7 @@ class SupabaseRepository:
     def copy_verification(self, analysis_id: UUID, prompt_version: str) -> bool:
         """Copia la verificación vigente de otro análisis con el mismo texto y la misma versión del prompt.
 
-        Sin la migración 013 (la función con versión no existe) no se copia y la verificación sigue.
+        Sin la migración 014 (la función con versión no existe) no se copia y la verificación sigue.
         """
         try:
             value = self._request(
@@ -450,7 +450,7 @@ class SupabaseRepository:
         except SupabaseDataError as error:
             if error.status_code != 404:
                 raise
-            logger.warning("copiar_verificacion_web(uuid, text) no existe: ¿falta la migración 013? No se copia")
+            logger.warning("copiar_verificacion_web(uuid, text) no existe: ¿falta la migración 014? No se copia")
             return False
         return bool(value)
 

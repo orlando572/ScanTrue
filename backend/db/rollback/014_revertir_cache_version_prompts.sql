@@ -1,4 +1,4 @@
--- Deshace backend/db/migrations/013_cache_version_prompts.sql: vuelve la función de la migración 012
+-- Deshace backend/db/migrations/014_cache_version_prompts.sql: vuelve la función de la migración 013
 -- (copia sin mirar la versión del prompt). Si se revierte, el backend debe volver a la versión
 -- anterior del código (la que llama sin p_version).
 

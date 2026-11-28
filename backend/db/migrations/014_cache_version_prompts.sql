@@ -1,4 +1,4 @@
--- Caché de verificaciones por versión del prompt (issue #12). Aplicar después de 012.
+-- Caché de verificaciones por versión del prompt (issue #12). Aplicar después de 013.
 -- copiar_verificacion_web solo copia una verificación hecha con la misma versión del prompt que
 -- usa el backend (p_version, p. ej. 'ligera-v5'); así un cambio de prompt o de formato no reutiliza
 -- resultados viejos. Se reemplaza la firma de un argumento: sin la migración el backend recibe 404
