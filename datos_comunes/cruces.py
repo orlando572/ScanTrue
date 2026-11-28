@@ -34,7 +34,8 @@ MIN_COMPARTIDAS = 5
 MIN_PROPORCION = 0.65
 CONGELADA = "congelada"
 ARCHIVOS = ("fragmentos_desarrollo.csv", "fragmentos_prueba_congelada.csv",
-            "ablacion_satira.csv", "ablacion_usmsc.csv", "ablacion_politica.csv")
+            "ablacion_satira.csv", "ablacion_satira_v1.csv", "ablacion_satira_usmsc.csv",
+            "prueba_satira.csv", "ablacion_usmsc.csv", "ablacion_politica.csv")
 _PALABRA = re.compile(r"\w+")
 # Cada pareja del índice es (hash de 43 bits de la teja) << 20 | fila: hasta ~1 millón de filas.
 _BITS_FILA = 20
