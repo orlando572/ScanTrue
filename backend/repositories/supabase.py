@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+import logging
 import re
 from uuid import UUID
 
@@ -93,6 +94,9 @@ def _single(value):
     if isinstance(value, list):
         return value[0] if value else None
     return value
+
+
+logger = logging.getLogger(__name__)
 
 
 class SupabaseDataError(RuntimeError):
@@ -429,12 +433,21 @@ class SupabaseRepository:
         )
         return UUID(value) if value else None
 
-    def copy_verification(self, analysis_id: UUID) -> bool:
-        """Copia la verificación vigente de otro análisis con el mismo texto, si la hay."""
-        value = self._request(
-            "POST", "rpc/copiar_verificacion_web", admin=True,
-            body={"p_analisis_id": str(analysis_id)},
-        )
+    def copy_verification(self, analysis_id: UUID, prompt_version: str) -> bool:
+        """Copia la verificación vigente de otro análisis con el mismo texto y la misma versión del prompt.
+
+        Sin la migración 013 (la función con versión no existe) no se copia y la verificación sigue.
+        """
+        try:
+            value = self._request(
+                "POST", "rpc/copiar_verificacion_web", admin=True,
+                body={"p_analisis_id": str(analysis_id), "p_version": prompt_version},
+            )
+        except SupabaseDataError as error:
+            if error.status_code != 404:
+                raise
+            logger.warning("copiar_verificacion_web(uuid, text) no existe: ¿falta la migración 013? No se copia")
+            return False
         return bool(value)
 
     def complete_verification(

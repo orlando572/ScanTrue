@@ -61,7 +61,7 @@ class FakeRepository:
         self.calls.append(("claim", max_attempts, reservation_seconds))
         return self.claimed
 
-    def copy_verification(self, analysis_id):
+    def copy_verification(self, analysis_id, prompt_version=None):
         self.calls.append(("copy", analysis_id))
         return self.copied
 

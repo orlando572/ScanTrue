@@ -15,13 +15,15 @@ import httpx
 
 from backend.core.config import FactCheckSettings, SearchSettings
 from backend.services.verification.sitios import (
-    SITIOS, es_verificador_de_factcheck, host_de, seccion_excluida, tipo_de,
+    SITIOS, dominio_base, es_listado, es_verificador_de_factcheck, host_de, seccion_excluida, tipo_de,
 )
 
 logger = logging.getLogger(__name__)
 
 TAVILY_URL = "https://api.tavily.com/search"
 MAX_RESULTADOS = 10
+TAVILY_PEDIDOS = 20  # se piden más para poder filtrar y aun así quedarse con 10
+MAX_POR_SITIO = 2
 FACTCHECK_URL = "https://factchecktools.googleapis.com/v1alpha1/claims:search"
 EXTRACTO_MAX = 400
 CONSULTA_MAX = 250
@@ -175,7 +177,7 @@ class FactCheck:
                 if not isinstance(review, dict):
                     continue
                 url = str(review.get("url") or "").strip()
-                if not url.startswith(("http://", "https://")) or not es_verificador_de_factcheck(url) or seccion_excluida(url):
+                if not url.startswith(("http://", "https://")) or not es_verificador_de_factcheck(url) or seccion_excluida(url) or es_listado(url):
                     continue
                 calificacion = re.sub(r"\s+", " ", str(review.get("textualRating") or "")).strip()
                 extracto = f"Afirmación: {_recortar(afirmacion, 200)} · Calificación del verificador: {calificacion or 'sin calificación'}"
@@ -213,7 +215,7 @@ class Buscador:
 
     def _tavily(self, consulta: str) -> list[Resultado]:
         body = {
-            "query": consulta, "search_depth": "basic", "max_results": MAX_RESULTADOS,
+            "query": consulta, "search_depth": "basic", "max_results": TAVILY_PEDIDOS,
             "include_domains": SITIOS, "include_published_date": True,
         }
         try:
@@ -230,13 +232,15 @@ class Buscador:
             filas = response.json().get("results") or []
         except (ValueError, AttributeError):
             raise BusquedaError("La respuesta de Tavily no es JSON.") from None
-        resultados, vistas, titulos = [], set(), set()
+        resultados, vistas, titulos, por_sitio = [], set(), set(), {}
         for fila in filas:
             if not isinstance(fila, dict):
                 continue
             url = str(fila.get("url") or "").strip()
             tipo = tipo_de(url)
-            if not url.startswith(("http://", "https://")) or url in vistas or tipo is None or seccion_excluida(url):
+            if not url.startswith(("http://", "https://")) or url in vistas or tipo is None or seccion_excluida(url) or es_listado(url):
+                continue
+            if por_sitio.get(dominio_base(url), 0) >= MAX_POR_SITIO:
                 continue
             vistas.add(url)
             titulo = _recortar(re.sub(r"\s+", " ", str(fila.get("title") or "")).strip(), 200) or _dominio(url)
@@ -244,6 +248,7 @@ class Buscador:
             if clave in titulos:  # mismo medio y mismo título con otra URL
                 continue
             titulos.add(clave)
+            por_sitio[dominio_base(url)] = por_sitio.get(dominio_base(url), 0) + 1
             resultados.append(Resultado(
                 n=len(resultados) + 1,
                 titulo=titulo,

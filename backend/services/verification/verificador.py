@@ -19,11 +19,10 @@ from backend.core.config import FactCheckSettings, LlmSettings, SearchSettings
 from backend.services.llm_client import LlmClient, LlmInvalidResponse
 from backend.services.verification.busqueda import Buscador, FactCheck, Resultado, armar_consulta
 from backend.services.verification.sitios import host_de
-from backend.services.verification.worker import VerificationOutcome
+from backend.services.verification.worker import PROMPT_VERSION, VerificationOutcome
 
 logger = logging.getLogger(__name__)
 
-PROMPT_VERSION = "ligera-v4"
 VEREDICTOS = ("verdadera", "falsa", "enganosa", "no_comprobada")
 POSTURAS = ("confirma", "desmiente", "matiza", "no_relacionada")
 CON_POSTURA = ("confirma", "desmiente", "matiza")
