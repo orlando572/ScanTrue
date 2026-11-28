@@ -53,6 +53,7 @@ def seccion_excluida(url: str) -> bool:
 RUTAS_DE_LISTADO = (
     "/archivo", "/tag/", "/tags/", "/etiqueta", "/autor/", "/author/", "/buscar", "/busqueda", "/search", "/seccion",
 )
+SEGMENTOS_DE_TEMA = ("noticias", "tag", "tags", "tema", "temas", "etiqueta")
 CLAVES_DE_BUSQUEDA = ("q", "s", "query")
 
 
@@ -61,6 +62,10 @@ def es_listado(url: str) -> bool:
     partes = urlparse(url)
     ruta = (partes.path or "").lower().rstrip("/") + "/"
     if any(patron in ruta for patron in RUTAS_DE_LISTADO) or ruta.endswith("/noticias/"):
+        return True
+    segmentos = ruta.strip("/").split("/")
+    # Listado por tema: /noticias/fap, /tag/lluvias… (último segmento sin dígitos tras un segmento de listado).
+    if len(segmentos) >= 2 and segmentos[-2] in SEGMENTOS_DE_TEMA and not any(c.isdigit() for c in segmentos[-1]):
         return True
     claves = {c.lower() for c in parse_qs(partes.query)}
     return any(c in CLAVES_DE_BUSQUEDA or c.startswith("contenido") for c in claves)
