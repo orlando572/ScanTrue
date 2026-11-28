@@ -31,7 +31,7 @@ from backend.schemas.admin import (
     Review,
     VerificationTracking,
 )
-from backend.schemas.analysis import AnalysisResponse, ModelResult, UnifiedResult
+from backend.schemas.analysis import AnalysisResponse, CachedAnalysis, ModelResult, UnifiedResult
 from backend.schemas.history import HistoryListRecord, HistoryRecord
 from backend.schemas.public import (
     PublicAnalysis,
@@ -176,6 +176,8 @@ class SupabaseRepository:
         fragments: list[str] | None = None,
         truncated: bool = False,
         model_texts: dict[str, str] | None = None,
+        cache_key: tuple[str, str] | None = None,
+        cache_de: UUID | None = None,
     ) -> UUID:
         predictions = [
             {
@@ -198,17 +200,32 @@ class SupabaseRepository:
             "p_resultados": predictions,
             "p_resultado_unificado": response.resultado_unificado.model_dump(),
         }
+        body_fragments = {
+            **body,
+            "p_texto_original": original_text,
+            "p_fragmentos": fragments,
+            "p_texto_recortado": truncated,
+        }
         try:
+            if cache_key is not None or cache_de is not None:
+                # Migración 011: guarda también la huella de la caché, en la misma transacción.
+                try:
+                    value = self._request(
+                        "POST", "rpc/crear_analisis_con_huella", admin=True,
+                        body={
+                            **body_fragments,
+                            "p_huella_entrada": cache_key[0] if cache_key else None,
+                            "p_huella_modelos": cache_key[1] if cache_key else None,
+                            "p_cache_de": str(cache_de) if cache_de else None,
+                        },
+                    )
+                    return UUID(value)
+                except SupabaseDataError as error:
+                    # Sin la migración 011 se guarda como antes (sin caché).
+                    if error.status_code != 404:
+                        raise
             value = self._request(
-                "POST",
-                "rpc/crear_analisis_con_fragmentos",
-                admin=True,
-                body={
-                    **body,
-                    "p_texto_original": original_text,
-                    "p_fragmentos": fragments,
-                    "p_texto_recortado": truncated,
-                },
+                "POST", "rpc/crear_analisis_con_fragmentos", admin=True, body=body_fragments,
             )
         except SupabaseDataError as error:
             # Sin la migración 007 la función no existe: se guarda como antes.
@@ -218,6 +235,44 @@ class SupabaseRepository:
                 "POST", "rpc/crear_analisis_texto_unico", admin=True, body=body
             )
         return UUID(value)
+
+    def find_cached_analysis(self, entry_hash: str, models_hash: str) -> CachedAnalysis | None:
+        """Análisis más reciente con la misma huella de texto y de modelos activos (migración 011).
+
+        Sin la migración (columnas inexistentes) no hay caché y devuelve None.
+        """
+        try:
+            rows = self._request(
+                "GET", "analisis", admin=True,
+                params={
+                    "select": "id,texto,texto_recortado,comparacion,resultado_unificado,"
+                              "resultados_modelo(modelo,version,clase,probabilidad_falsa,"
+                              "tokens_leidos,texto_modelo)",
+                    "huella_entrada": f"eq.{entry_hash}",
+                    "huella_modelos": f"eq.{models_hash}",
+                    "order": "fecha.desc,id.desc",
+                    "limit": 1,
+                },
+            )
+        except SupabaseDataError as error:
+            if error.status_code in (400, 404):
+                return None
+            raise
+        if not rows:
+            return None
+        row = rows[0]
+        results, model_texts = {}, {}
+        for item in row.get("resultados_modelo") or []:
+            texto_modelo = item.pop("texto_modelo", None)
+            results[item["modelo"]] = ModelResult(**item, estado="ok")
+            if texto_modelo:
+                model_texts[item["modelo"]] = texto_modelo
+        return CachedAnalysis(
+            id=UUID(row["id"]), text=row["texto"], truncated=bool(row.get("texto_recortado")),
+            comparacion=row["comparacion"], resultados=results,
+            resultado_unificado=UnifiedResult(**row["resultado_unificado"]),
+            model_texts=model_texts,
+        )
 
     @staticmethod
     def _record(value: dict) -> HistoryRecord:
