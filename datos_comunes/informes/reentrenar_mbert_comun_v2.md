@@ -74,7 +74,7 @@ Prueba de sátira (42 artículos de `haynoticia.es` y `elmundotoday.com`, recall
 | BETO R (`comun_v2.0_R`) | **No activar** | +0,006 de F1 sobre M3b, dentro del ruido, con más falsas alarmas (5,0 % frente a 2,0 %). No hay razón para cambiar un modelo que ya funciona. |
 | BETO A y B | **No activar** | Sin mejora (A) o peor (B) en la validación por fuente. |
 | BiLSTM R | **No activar** | Equivale a B6 (F1 0,596 frente a 0,595 en validación, 0,658 frente a 0,671 en la congelada). Solo sirvió para calibrar la combinación sobre `comun_v2`. |
-| Combinación recalibrada (R + BETO R) | **No activar** | No gana a la actual: -0,007 de F1 (IC [-0,036; +0,022]). Se acordó con Orlando que las dos se activan juntas solo si la pareja gana. |
+| Combinación recalibrada (R + BETO R) | **No activar** | Incumple el criterio acordado con Orlando (28 nov 2026): las dos se activan juntas solo si la pareja nueva no baja el F1 ni sube las falsas alarmas frente a B6 + M3b. Baja el F1 (0,819 frente a 0,826; -0,007, IC [-0,036; +0,022]) y sube las falsas alarmas (5,5 % frente a 2,5 %). |
 
 Se mantienen B6 + M3b y `datasets/combinacion_produccion/combinacion.json` sin cambios.
 
