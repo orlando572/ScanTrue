@@ -873,10 +873,8 @@ body {
 /* «¿Estás de acuerdo con el resultado?» */
 /* Palabras resaltadas (issue #21): rojo = subrayado continuo, verde = subrayado punteado; el valor va en el tooltip. */
 .highlight-block { --panel-color: var(--color-accent); display: grid; gap: 10px; justify-items: start; }
-.hl-muted { margin: 0; color: var(--color-muted); font-size: 12px; line-height: 18px; }
 .hl-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; line-height: 18px; }
 .hl-legend-item { display: inline-flex; align-items: center; gap: 6px; }
-.hl-legend-note { flex-basis: 100%; }
 .hl-text { margin: 0; max-width: 100%; max-height: 240px; overflow-y: auto; padding: 10px 12px; border: 1px solid var(--color-line); font-size: 13px; line-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .hl { padding: 1px 2px; border-radius: 2px; text-decoration-line: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; cursor: help; }
 .hl--false-1 { background: rgb(255 74 61 / .16); text-decoration-style: solid; text-decoration-color: rgb(255 74 61 / .6); }

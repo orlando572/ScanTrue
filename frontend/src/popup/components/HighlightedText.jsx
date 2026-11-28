@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { sendExtensionMessage } from '../extension-message.js';
 import {
-  HIGHLIGHT_LEGEND, HIGHLIGHT_LEGEND_NOTE, HIGHLIGHT_QUESTION, highlightClass, highlightError, presentHighlight,
+  HIGHLIGHT_LEGEND, HIGHLIGHT_QUESTION, highlightClass, highlightError, presentHighlight,
 } from '../highlight-presentation.js';
 
 const SAMPLE = { false: 'hl hl--false-2', true: 'hl hl--true-2' };
@@ -34,11 +34,10 @@ export default function HighlightedText({ analysisId }) {
     return <section className="highlight-block hud-panel" aria-label={HIGHLIGHT_QUESTION}>
       <span className="hud-code hud-code--accent">{HIGHLIGHT_QUESTION}</span>
       <div className="hl-legend" role="note">
-        {HIGHLIGHT_LEGEND.map(({ key, label, hint }) => <span key={key} className="hl-legend-item">
+        {HIGHLIGHT_LEGEND.map(({ key, label }) => <span key={key} className="hl-legend-item">
           <span className={SAMPLE[key]} aria-hidden="true">palabra</span>
-          <span>{label} <span className="hl-muted">({hint})</span></span>
+          <span>{label}</span>
         </span>)}
-        <span className="hl-muted hl-legend-note">{HIGHLIGHT_LEGEND_NOTE}</span>
       </div>
       <p className="hl-text" tabIndex="0" aria-label="Texto con las palabras resaltadas">
         {state.segments.map((segment, index) => {
@@ -54,7 +53,6 @@ export default function HighlightedText({ analysisId }) {
 
   return <section className="highlight-block hud-panel" aria-label={HIGHLIGHT_QUESTION} aria-busy={state.status === 'loading'}>
     <span className="hud-code hud-code--accent">{HIGHLIGHT_QUESTION}</span>
-    {state.status === 'idle' && <p className="hl-muted">Marca en rojo o en verde las palabras que más empujan el resultado hacia «falso» o «verdadero».</p>}
     <button type="button" className="result-reading-toggle" disabled={state.status === 'loading'}
       onClick={() => setState({ status: 'loading', segments: null, error: null })}>
       {state.status === 'loading' ? 'Calculando…' : 'Ver las palabras que más pesan'}

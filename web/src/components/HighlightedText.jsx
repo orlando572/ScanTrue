@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getHighlight } from '../lib/api.js';
 import {
-  HIGHLIGHT_LEGEND, HIGHLIGHT_LEGEND_NOTE, HIGHLIGHT_QUESTION, highlightClass, highlightError, presentHighlight,
+  HIGHLIGHT_LEGEND, HIGHLIGHT_QUESTION, highlightClass, highlightError, presentHighlight,
 } from '../../../frontend/src/popup/highlight-presentation.js';
 
 const SAMPLE = { false: 'hl hl--false-2', true: 'hl hl--true-2' };
@@ -9,13 +9,12 @@ const SAMPLE = { false: 'hl hl--false-2', true: 'hl hl--true-2' };
 function Legend() {
   return (
     <div className="hl-legend" role="note">
-      {HIGHLIGHT_LEGEND.map(({ key, label, hint }) => (
+      {HIGHLIGHT_LEGEND.map(({ key, label }) => (
         <span key={key} className="hl-legend__item">
           <span className={SAMPLE[key]} aria-hidden="true">palabra</span>
-          <span>{label} <span className="muted">({hint})</span></span>
+          <span>{label}</span>
         </span>
       ))}
-      <span className="muted hl-legend__note">{HIGHLIGHT_LEGEND_NOTE}</span>
     </div>
   );
 }
@@ -70,9 +69,6 @@ export default function HighlightedText({ analysisId }) {
             onClick={() => setState({ status: 'loading', segments: null, error: null })}>
             {state.status === 'loading' ? 'Calculando…' : 'Ver las palabras que más pesan'}
           </button>
-          {state.status === 'idle' && (
-            <p className="muted hl-help">Marca en rojo o en verde las palabras que más empujan el resultado hacia «falso» o «verdadero».</p>
-          )}
           {state.error && <p className="alert" role="alert" style={{ margin: 0 }}>{state.error}</p>}
         </>
       )}

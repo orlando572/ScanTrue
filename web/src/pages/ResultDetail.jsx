@@ -275,6 +275,7 @@ export default function ResultDetail() {
           <p className="muted" style={{ margin: '16px 0 0', fontSize: 13 }}>
             Es una estimación a partir de la forma en que está escrito el texto. No comprueba si los hechos son ciertos.
           </p>
+          <AgreementVote analysisId={id} />
         </section>
 
         <section className="panel panel--accent detail-text">
@@ -294,10 +295,6 @@ export default function ResultDetail() {
           )}
           <Fragments fragments={view.fragments} />
           <HighlightedText analysisId={id} />
-          {/* La pregunta va al fondo de la tarjeta del texto, aunque el texto sea corto. */}
-          <div className="detail-vote">
-            <AgreementVote analysisId={id} />
-          </div>
         </section>
       </div>
 
