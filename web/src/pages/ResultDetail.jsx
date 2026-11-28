@@ -74,6 +74,7 @@ export function ModelPanel({ model, output, original, simple = false, compact = 
               <summary className="text-link">Ver el texto que leyó</summary>
               <p className="read-text">{split.read}<span className="rest">{split.rest}</span></p>
               {split.rest && <p className="label" style={{ margin: '8px 0 0' }}>En gris: lo que quedó fuera del límite de este modelo.</p>}
+              {split.cleaned && <p className="label" style={{ margin: '8px 0 0' }}>No tuvo en cuenta nombres de medios, firmas ni enlaces.</p>}
             </details>
           )}
         </>

@@ -189,7 +189,24 @@ test('el tablero resume el trabajador, el LLM y la cola', () => {
 
 test('separa lo que leyó un modelo del resto del fragmento', () => {
   assert.deepEqual(readSplit('uno dos tres', 'uno dos'), { read: 'uno dos', rest: ' tres' });
-  assert.deepEqual(readSplit('uno dos', 'otro texto'), { read: 'otro texto', rest: '' });
+  // No es prefijo y hubo corte: lo leído termina donde terminan sus últimas palabras.
+  assert.deepEqual(
+    readSplit('Según Gestión, uno dos tres cuatro cinco seis siete', 'uno dos tres cuatro cinco'),
+    { read: 'Según Gestión, uno dos tres cuatro cinco', rest: ' seis siete', cleaned: true },
+  );
+  // Es prefijo: igual que antes, sin aviso.
+  assert.deepEqual(
+    readSplit('uno dos tres cuatro cinco https://x.pe', 'uno dos tres cuatro cinco'),
+    { read: 'uno dos tres cuatro cinco', rest: ' https://x.pe' },
+  );
+  // No es prefijo y leyó todo.
+  assert.deepEqual(
+    readSplit('Según Gestión, uno dos tres cuatro cinco', 'uno dos tres cuatro cinco'),
+    { read: 'Según Gestión, uno dos tres cuatro cinco', rest: '', cleaned: true },
+  );
+  // No se encuentra.
+  assert.deepEqual(readSplit('uno dos', 'otro texto'), { read: 'otro texto', rest: '', cleaned: true });
+  assert.deepEqual(readSplit('uno dos tres', 'a b c d e'), { read: 'a b c d e', rest: '', cleaned: true });
   assert.equal(readSplit('uno dos', null), null);
   assert.equal(share(1, 3), 33);
   assert.equal(share(1, 0), 0);

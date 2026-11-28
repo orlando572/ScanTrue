@@ -5,7 +5,10 @@ Construye el conjunto común `datasets/comun_v1/`, lo lee por pliegues y evalúa
 ```
 datos_comunes/
 ├── construir_comun.py   Construye datasets/comun_v1/ desde datasets/unificado/
-├── limpieza.py          Limpieza de marcas de medio y detector de idioma
+├── limpieza.py          Limpieza de marcas de medio (URLs, agencias, nombres y dominios de medios, firmas,
+│                        pies de crédito) y detector de idioma. La usan el entrenamiento y la API
+│                        (backend/services/text_cleaning.py); `VERSION_LIMPIEZA` entra en la huella de la caché
+├── informes/            Informe de la limpieza de medios y su script de conteo (solo lee datasets/)
 ├── grupos.py            Agrupa copias y noticias relacionadas para que no crucen particiones
 ├── estandar.py          Estándar de fila de cualquier dataset nuevo (hoy, el del panel): limpieza,
 │                        tope de 400 tokens y fragmentos de 100–200 tokens en oraciones completas
