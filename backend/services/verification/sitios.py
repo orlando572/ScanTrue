@@ -62,8 +62,6 @@ def es_listado(url: str) -> bool:
     ruta = (partes.path or "").lower().rstrip("/") + "/"
     if any(patron in ruta for patron in RUTAS_DE_LISTADO) or ruta.endswith("/noticias/"):
         return True
-    if (partes.hostname or "").lower().startswith("busquedas."):
-        return True
     claves = {c.lower() for c in parse_qs(partes.query)}
     return any(c in CLAVES_DE_BUSQUEDA or c.startswith("contenido") for c in claves)
 

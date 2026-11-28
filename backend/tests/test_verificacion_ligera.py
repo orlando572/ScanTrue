@@ -283,12 +283,13 @@ class SitiosTests(unittest.TestCase):
             "https://rpp.pe/author/juan", "https://rpp.pe/buscar", "https://gob.pe/busqueda", "https://gob.pe/search",
             "https://rpp.pe/seccion/peru", "https://rpp.pe/peru?q=sol", "https://rpp.pe/x?s=sol", "https://rpp.pe/x?query=sol",
             "https://www.gob.pe/institucion/irtp/noticias", "https://www.gob.pe/institucion/irtp/noticias/",
-            "https://busquedas.elperuano.pe/normaslegales",
+            "https://busquedas.elperuano.pe/?q=decreto", "https://busquedas.elperuano.pe/busqueda/normas",
         ]
         for url in listados:
             self.assertTrue(es_listado(url), url)
         notas = ["https://elcomercio.pe/peru/lluvias-en-piura-noticia/", "https://www.gob.pe/institucion/irtp/noticias/1234-documental",
-                 "https://rpp.pe/peru/actualidad/sol-estable-noticia-1"]
+                 "https://rpp.pe/peru/actualidad/sol-estable-noticia-1",
+                 "https://busquedas.elperuano.pe/dispositivo/NL/2345678-1"]
         for url in notas:
             self.assertFalse(es_listado(url), url)
         payload = tavily(*[("L%d" % i, u, "c") for i, u in enumerate(listados)], ("Nota", notas[0], "c"))
