@@ -81,12 +81,40 @@ export function ModelPanel({ model, output, original, simple = false }) {
   );
 }
 
+// Un grupo de fuentes dentro de «Ver fuentes»; no se dibuja si está vacío.
+function SourceGroup({ title, sources, note = null, compact = false }) {
+  if (sources.length === 0) return null;
+  return (
+    <div className={`source-group${compact ? ' source-group--compact' : ''}`}>
+      <span className="label">{title}</span>
+      {note && <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>{note}</p>}
+      <ul className="sources">
+        {sources.map((source) => (
+          <li key={source.id}>
+            <span>
+              {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer nofollow">{source.text}</a> : source.text}
+              <span className="label" style={{ display: 'block' }}>{[source.domain, source.date].filter(Boolean).join(' · ')}</span>
+            </span>
+            {!compact && (source.type || source.factcheck || source.stance) && (
+              <span className="chips">
+                {source.type && <span className={`tag stype stype--${source.type.key}`}>{source.type.label}</span>}
+                {source.factcheck && <span className="tag stype">Google Fact Check</span>}
+                {source.stance && !source.original && <span className={`tag stance stance--${source.stance.key}`}>{source.stance.label}</span>}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 // Comprobación con fuentes de internet. `footer` es para lo que solo ve el administrador
 // (intentos, causa de la falla y el botón de reintento). En el detalle público (`simple`) se ve
 // apagada mientras no haya verificación.
 export function WebPanel({ verification, footer = null, simple = false }) {
   const color = CRITERIA.web.color;
-  const { sources } = verification;
+  const { sources, groups } = verification;
   const off = simple && verification.state === 'none';
   const done = verification.state === 'done';
   return (
@@ -124,17 +152,12 @@ export function WebPanel({ verification, footer = null, simple = false }) {
       {done && sources.length > 0 && (
         <details style={{ marginTop: 12 }}>
           <summary className="text-link">Ver fuentes</summary>
-          <ul className="sources">
-            {sources.map((source) => (
-              <li key={source.id}>
-                <span>
-                  {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer nofollow">{source.text}</a> : source.text}
-                  <span className="label" style={{ display: 'block' }}>{[source.domain, source.date].filter(Boolean).join(' · ')}</span>
-                </span>
-                {source.stance && <span className={`tag stance stance--${source.stance.key}`}>{source.stance.label}</span>}
-              </li>
-            ))}
-          </ul>
+          <SourceGroup title="Usadas para decidir" sources={groups.decisive} />
+          <SourceGroup title="Revisadas, pero no hablan de esto" sources={groups.unrelated} compact />
+          <SourceGroup
+            title="Nota original" sources={groups.original}
+            note="Es la misma noticia que analizaste; no cuenta como confirmación."
+          />
         </details>
       )}
       {done && (
