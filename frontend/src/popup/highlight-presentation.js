@@ -8,10 +8,9 @@ export const HIGHLIGHT_QUESTION = 'Palabras que más pesan';
 const LEVEL_LIMITS = [0.15, 0.4, 0.7];
 
 export const HIGHLIGHT_LEGEND = [
-  { key: 'false', label: 'Empuja hacia «falso»', hint: 'rojo, subrayado continuo' },
-  { key: 'true', label: 'Empuja hacia «verdadero»', hint: 'verde, subrayado punteado' },
+  { key: 'false', label: 'Empuja hacia «falso»' },
+  { key: 'true', label: 'Empuja hacia «verdadero»' },
 ];
-export const HIGHLIGHT_LEGEND_NOTE = 'Más intenso = pesa más. Sin color: pesa poco. Pasa el cursor para ver el valor.';
 
 // 1 (leve), 2 o 3 (fuerte); 0 si no llega a marcarse.
 export function highlightLevel(ratio) {
