@@ -16,10 +16,14 @@ class Preset:
     base_url: str | None
     model: str
     needs_key: bool = True
+    # Parámetros extra del cuerpo de chat completions (p. ej. apagar el razonamiento de GLM).
+    extra_body: dict | None = None
 
 
 PRESETS: dict[str, Preset] = {
-    "glm": Preset("https://api.z.ai/api/paas/v4", "glm-4.7-flash"),
+    "glm": Preset(
+        "https://api.z.ai/api/paas/v4", "glm-4.7-flash", extra_body={"thinking": {"type": "disabled"}}
+    ),
     "gemini": Preset("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.1-flash-lite"),
     "groq": Preset("https://api.groq.com/openai/v1", "openai/gpt-oss-120b"),
     "mistral": Preset("https://api.mistral.ai/v1", "mistral-small-latest"),

@@ -102,6 +102,7 @@ class LlmClient:
             "max_tokens": max_tokens,
             "temperature": temperature,
             "stream": False,
+            **(self.settings.extra_body or {}),
         }
         if self._json_mode:
             response = self._post({**payload, "response_format": {"type": "json_object"}}, tolerate_400=True)

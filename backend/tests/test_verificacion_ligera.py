@@ -256,6 +256,30 @@ class ProveedoresTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 LlmSettings.from_environment()
 
+    def test_extra_body_solo_en_glm_aunque_se_cambie_la_url(self):
+        with self.env(LLM_PROVIDER="glm", LLM_API_KEY="k", LLM_BASE_URL="http://proxy/v1"):
+            s = LlmSettings.from_environment()
+        self.assertEqual(s.extra_body, {"thinking": {"type": "disabled"}})
+        for nombre in ("gemini", "groq", "openrouter"):
+            with self.env(LLM_PROVIDER=nombre, LLM_API_KEY="k"):
+                self.assertIsNone(LlmSettings.from_environment().extra_body)
+
+    def test_cuerpo_enviado_incluye_thinking_solo_con_glm(self):
+        ok = {"veredicto": "x"}
+        for extra, esperado in (({"thinking": {"type": "disabled"}}, True), (None, False)):
+            pedidos = []
+
+            def handler(request, pedidos=pedidos):
+                pedidos.append(json.loads(request.content))
+                return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(ok)}}]})
+
+            settings = LlmSettings("http://llm.test/v1", "m", CLAVE, 5.0, "glm", extra)
+            client = LlmClient(settings, transport=httpx.MockTransport(handler))
+            client.complete_json("s", "u")
+            self.assertEqual("thinking" in pedidos[0], esperado)
+            if esperado:
+                self.assertEqual(pedidos[0]["thinking"], {"type": "disabled"})
+
     def test_compatibilidad_base_url_sin_proveedor(self):
         with self.env(LLM_BASE_URL="http://127.0.0.1:8080/v1", LLM_MODEL="qwen3"):
             s = LlmSettings.from_environment()

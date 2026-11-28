@@ -96,6 +96,7 @@ class LlmSettings:
     api_key: str | None
     timeout: float
     provider: str = "local"
+    extra_body: dict | None = None
 
     @classmethod
     def from_environment(cls) -> "LlmSettings | None":
@@ -128,6 +129,7 @@ class LlmSettings:
             api_key=api_key,
             timeout=timeout,
             provider=provider,
+            extra_body=preset.extra_body,
         )
 
 
