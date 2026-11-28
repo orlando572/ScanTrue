@@ -4,6 +4,7 @@ import { CriterionIcon, Dial, Spectrum, StatusTags } from './Analysis.jsx';
 import { ModelPanel } from '../pages/ResultDetail.jsx';
 import { Loader } from './ui.jsx';
 import { analyzeText } from '../lib/api.js';
+import { presentLlmStatus } from '../lib/services.js';
 import { MAX_CHARS, analysisErrorMessage, checkText, toPresentable } from '../lib/analyze.js';
 import { CRITERIA, presentAnalysis } from '../lib/presentation.js';
 
@@ -11,12 +12,14 @@ const METER_CELLS = 24;
 
 // Cuadro de texto de la página «Analizar»: pega una noticia y la analiza con el mismo endpoint que usa la
 // extensión (pensado para el celular, donde no hay extensión).
-export default function AnalyzeBox({ onDone }) {
+export default function AnalyzeBox({ health, onDone }) {
   const [text, setText] = useState('');
   const [touched, setTouched] = useState(false);
   const [state, setState] = useState({ status: 'idle', view: null, id: null, error: null });
   const controller = useRef(null);
   const check = checkText(text);
+  // Verificación con LLM caída o desactivada: el resultado rápido funciona igual.
+  const llm = presentLlmStatus(health?.data, health?.health);
   const working = state.status === 'working';
   // El aviso de «falta texto» aparece al escribir o al intentar analizar, no antes.
   const showProblem = !check.canSubmit && (touched || check.state === 'long') && check.state !== 'empty';
@@ -89,6 +92,7 @@ export default function AnalyzeBox({ onDone }) {
               {working ? 'Analizando…' : 'Analizar'}
             </button>
           </div>
+          {llm.notice && <p className="llm-notice" role="status">{llm.notice}</p>}
           {working && <Loader code="Analizando texto" label="Analizando el texto" rows={0} />}
         </form>
       )}
