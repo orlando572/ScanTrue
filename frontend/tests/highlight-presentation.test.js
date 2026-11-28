@@ -36,8 +36,8 @@ test('una palabra que pesa poco no se marca', () => {
 
 test('el color no es lo único: cada palabra marcada trae el valor en el tooltip', () => {
   const [marked] = presentHighlight(highlight([word('fue', -0.125)], { escala: 0.2 })).filter((s) => s.kind === 'word');
-  assert.equal(marked.title, 'Empuja hacia «verdadero»: −0,13');
-  assert.equal(weightTitle(0.4), 'Empuja hacia «falso»: +0,40');
+  assert.equal(marked.title, 'Empuja hacia "verdadero": −0,13');
+  assert.equal(weightTitle(0.4), 'Empuja hacia "falso": +0,40');
   assert.equal(weightTitle(0), 'No cambia el resultado');
 });
 
