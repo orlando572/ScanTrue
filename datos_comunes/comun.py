@@ -23,6 +23,8 @@ CONJUNTO = ROOT / "datasets/comun_v1"
 PLIEGUES = {"F1": "v1", "F2": "fakedes", "F3": "polyglot"}
 BRAZOS = {"satira": "ablacion_satira.csv", "usmsc": "ablacion_usmsc.csv",
           "politica": "ablacion_politica.csv",
+          # comun_v2: sátira de v1 sin los sitios retenidos (A) y muestra de USMSC (se suma a A: B).
+          "satira_v1": "ablacion_satira_v1.csv", "satira_usmsc": "ablacion_satira_usmsc.csv",
           # Noticias del panel de un conjunto combinado (backend/services/combined_sets.py): solo
           # se suman al entrenamiento, como los brazos de ablación. comun_v1 no lo trae.
           "panel": "extra_panel.csv"}
