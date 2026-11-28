@@ -34,7 +34,7 @@ export default function App() {
         <main>
           <Routes>
             <Route path="/" element={<Home health={health} />} />
-            <Route path="/analizar" element={<Analyze />} />
+            <Route path="/analizar" element={<Analyze health={health} />} />
             <Route path="/resultados" element={<Results />} />
             <Route path="/resultados/:id" element={<ResultDetail />} />
             <Route path="/desmentidos" element={<Refuted />} />

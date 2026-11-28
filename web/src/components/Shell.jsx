@@ -1,25 +1,10 @@
 import { Link, NavLink } from 'react-router-dom';
-import { presentServices } from '../../../frontend/src/popup/service-presentation.js';
+import { serviceLights } from '../lib/services.js';
 import { Mark } from './ui.jsx';
 
-// Una luz por servicio real de /salud, con los colores de la web.
-const COLORS = {
-  bilstm: 'var(--color-acid)',
-  mbert: 'var(--color-violet)',
-  cuentas: 'var(--color-real)',
-  cadena: 'var(--color-ink)',
-};
-const STATE_COLORS = { down: 'var(--color-false)', partial: '#ffb21e', unknown: '#ffb21e' };
 const SUMMARY = {
   ok: 'En línea', degraded: 'Servicio limitado', unavailable: 'Sin conexión', checking: 'Conectando…',
 };
-
-export function serviceLights(health) {
-  return presentServices(health.data, health.health).map((service) => ({
-    ...service,
-    color: service.state === 'ok' ? COLORS[service.key] : STATE_COLORS[service.state] ?? null,
-  }));
-}
 
 export function ServiceStrip({ health, names = true }) {
   const summary = SUMMARY[health.health] ?? 'Estado desconocido';

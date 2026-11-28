@@ -16,7 +16,7 @@ import { LoaderSweep } from './components/HudLoader.jsx';
 import VectorField from '../../../web/src/components/VectorField.jsx';
 import { countWords, hasSelectionText, meterState, presentFragments, resultForSelection } from './selection-presentation.js';
 import { keepsSource, sourceOf } from '../shared/selection.js';
-import { presentServices } from './service-presentation.js';
+import { presentLlmStatus, presentServices } from './service-presentation.js';
 import scanTrueMark from './assets/scantrue-mark.svg';
 
 // Misma App en el panel lateral (sidepanel.html) y en el popup (popup.html).
@@ -137,7 +137,7 @@ function RemoveIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square"><path d="M6 6l12 12M18 6 6 18" /></svg>;
 }
 
-function SelectionScreen({ selection, error, selecting, selectionMode, submitting, notice, conflict, hasResult, onViewResult, onAnalyze, onAddText, onRestart, onKeep, onDismissNotice, onStop, onEdit, onBack, onRemoveFragment, onClear }) {
+function SelectionScreen({ selection, error, selecting, selectionMode, submitting, notice, llmNotice, conflict, hasResult, onViewResult, onAnalyze, onAddText, onRestart, onKeep, onDismissNotice, onStop, onEdit, onBack, onRemoveFragment, onClear }) {
   const domain = selectionDomain(selection.url);
   const fragments = presentFragments(selection);
   const meter = meterState(countWords(selection.text));
@@ -174,6 +174,8 @@ function SelectionScreen({ selection, error, selecting, selectionMode, submittin
         <button type="button" className="primary-button mt-4" onClick={onAnalyze} disabled={submitting || selecting || !meter.ready} aria-describedby="word-meter-message">{submitting ? 'Iniciando análisis…' : 'Analizar'}</button>
         <p className="mt-2 text-[11px] leading-4 text-muted">Se publicará en la web de ScanTrue, sin tu nombre.</p>
       </>}
+    {/* Verificación con LLM caída o desactivada: el resultado rápido funciona igual. */}
+    {llmNotice && <p className="llm-notice mt-3" role="status">{llmNotice}</p>}
 
     <div className="input-buffer-meta mt-5 items-center">
       <span className="hud-code hud-code--accent" aria-hidden="true">Fragmentos · {String(fragments.length).padStart(2, '0')} marcados</span>
@@ -570,7 +572,7 @@ export default function App() {
         {current !== 'P02' && current !== 'P04' && current !== 'P05' && current !== 'P06' && current !== 'P07' && current !== 'P08' && current !== 'P09' && current !== 'P11' && current !== 'P12' && current !== 'P13' && <button type="button" className="text-link mb-5 flex w-fit items-center gap-1.5" onClick={back}><span className="size-5"><Icon name="back" /></span>Volver</button>}
         {stack.includes('P07') && <div hidden={current !== 'P07'}><HistoryScreen deletedAnalysis={deletedAnalysis} onBack={back} onOpen={(id) => { historyScroll.current = popupScroll.current?.scrollTop ?? 0; setHistoryDetail(null); setSelectedAnalysisId(id); open('P08'); }} onChooseText={() => setStack(['P01'])} /></div>}
         {stack.includes('P08') && selectedAnalysisId && <div hidden={current !== 'P08'}><HistoryDetailScreen key={selectedAnalysisId} id={selectedAnalysisId} onBack={back} onLoaded={setHistoryDetail} onDeletingChange={setDetailDeleting} onBreakdown={(item) => { setHistoryDetail(item); open('P06'); }} onDeleted={(id) => { setDeletedAnalysis({ id }); setHistoryDetail(null); setSelectedAnalysisId(null); back(); }} /></div>}
-        {current === 'P02' && selection ? <SelectionScreen selection={selection} error={analysisError || selectionError} selecting={selecting} selectionMode={selectionMode} submitting={submitting} notice={selectionNotice} conflict={conflict} hasResult={resultForSelection(operation, selection)} onViewResult={() => open('P05')} onAnalyze={analyze} onAddText={() => startSelection()} onRestart={() => startSelection(true)} onKeep={() => setConflict(null)} onDismissNotice={dismissNotice} onStop={stopSelectionMode} onEdit={editSelection} onBack={back} onRemoveFragment={removeFragment} onClear={clearSelection} />
+        {current === 'P02' && selection ? <SelectionScreen selection={selection} llmNotice={presentLlmStatus(healthData, health).notice} error={analysisError || selectionError} selecting={selecting} selectionMode={selectionMode} submitting={submitting} notice={selectionNotice} conflict={conflict} hasResult={resultForSelection(operation, selection)} onViewResult={() => open('P05')} onAnalyze={analyze} onAddText={() => startSelection()} onRestart={() => startSelection(true)} onKeep={() => setConflict(null)} onDismissNotice={dismissNotice} onStop={stopSelectionMode} onEdit={editSelection} onBack={back} onRemoveFragment={removeFragment} onClear={clearSelection} />
           : current === 'P04' ? <AnalysisScreen operation={operation} onHistory={() => open('P07')} onBack={() => setStack(['P01', 'P02'])} onRetry={analyze} />
           : current === 'P05' ? <ResultScreen result={operation?.result} url={selection?.url} text={selection?.text} onBack={back} onBreakdown={() => open('P06')} onStartOver={startOver} clearing={clearing} error={resultError} />
           : current === 'P06' ? <BreakdownScreen result={stack.at(-2) === 'P08' ? historyDetail : operation?.result} onBack={back} />
