@@ -109,7 +109,7 @@ function ProviderCard({ provider, busy, probe, onProbe, onActivate, onEdit, onDe
 }
 
 function Params({ data, busy, onSave }) {
-  const [form, setForm] = useState(() => paramsToForm(data.parametros));
+  const [form, setForm] = useState(() => paramsToForm(data.parametros, data.verificacion_efectiva));
   const [errors, setErrors] = useState({});
   const set = (patch) => setForm((previous) => ({ ...previous, ...patch }));
   const field = (key, label, step) => (
@@ -171,7 +171,7 @@ function Changes({ changes }) {
 }
 
 export default function Llm() {
-  const { data, error, loading, reload } = useLoad((signal) => adminApi('/admin/llm', { signal }), []);
+  const { data, error, loading, reload, setData } = useLoad((signal) => adminApi('/admin/llm', { signal }), []);
   const [editor, setEditor] = useState(null); // null | { provider? }
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
@@ -183,7 +183,8 @@ export default function Llm() {
     try {
       await action();
       if (success) setNotice({ ok: true, text: success });
-      reload();
+      // Se pide la lista de nuevo y se pinta tal cual llega, sin depender del ciclo de carga.
+      try { setData(await adminApi('/admin/llm')); } catch { reload(); }
       return true;
     } catch (failure) {
       setNotice({ ok: false, text: failure.message });
@@ -227,7 +228,7 @@ export default function Llm() {
         </p>
       )}
 
-      <Params key={JSON.stringify(data.parametros)} data={data} busy={busy}
+      <Params key={JSON.stringify([data.parametros, data.verificacion_efectiva])} data={data} busy={busy}
         onSave={(payload) => run(() => call('/admin/llm/parametros', 'PUT', payload), 'Parámetros guardados.')} />
 
       <section className="stack">

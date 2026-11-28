@@ -31,6 +31,7 @@ FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 
 class LlmError(RuntimeError):
     code = "llm_no_disponible"
+    status: int | None = None  # estado HTTP del proveedor, si lo hubo
 
     def __init__(self, message: str, code: str | None = None) -> None:
         super().__init__(message)
@@ -141,10 +142,13 @@ class LlmClient:
                     return response
                 status = response.status_code
                 if status in (401, 403):
-                    raise LlmUnavailable("El proveedor LLM rechazó la clave de API.", "no_autorizado")
+                    denied = LlmUnavailable("El proveedor LLM rechazó la clave de API.", "no_autorizado")
+                    denied.status = status
+                    raise denied
                 if status == 400 and tolerate_400:
                     return None
                 error = LlmUnavailable(f"El LLM respondió HTTP {status}.")
+                error.status = status
                 if status not in RETRYABLE_STATUS:
                     raise error
                 try:

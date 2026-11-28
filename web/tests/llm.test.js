@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPreset, describeChange, EMPTY_PROVIDER, isHttpUrl, latencyText, validateParams, validateProvider } from '../src/lib/llm.js';
+import { applyPreset, describeChange, EMPTY_PROVIDER, isHttpUrl, latencyText, paramsToForm, validateParams, validateProvider } from '../src/lib/llm.js';
 
 const ok = { ...EMPTY_PROVIDER, nombre: 'Groq', base_url: 'https://api.groq.com/openai/v1/', modelo: 'm1' };
 
@@ -62,4 +62,10 @@ test('la latencia se muestra en ms o s', () => {
   assert.equal(latencyText(420), '420 ms');
   assert.equal(latencyText(1500), '1.5 s');
   assert.equal(latencyText(null), '');
+});
+
+test('sin parámetros guardados el formulario muestra lo efectivo, también el interruptor', () => {
+  const form = paramsToForm({ temperatura: 0, max_tokens: 800, timeout_segundos: 30, verificacion_activa: null }, false);
+  assert.deepEqual(form, { temperatura: '0', max_tokens: '800', timeout_segundos: '30', verificacion_activa: false });
+  assert.equal(paramsToForm({ temperatura: 0, max_tokens: 800, timeout_segundos: 30, verificacion_activa: true }, false).verificacion_activa, true);
 });

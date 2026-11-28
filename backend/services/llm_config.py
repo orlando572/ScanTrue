@@ -15,8 +15,11 @@ La clave de API se guarda cifrada con Fernet (llave `LLM_CONFIG_SECRET`). Nunca 
 hacia la web, el historial ni los mensajes de error.
 """
 
+import ipaddress
 import logging
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlparse
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -262,11 +265,43 @@ class LlmConfigService:
 
     # ── Parámetros ──────────────────────────────────────────────────
 
-    def get_params(self) -> dict:
+    def get_params(self, panel: bool | None = None) -> dict:
+        """Parámetros guardados; sin fila, los valores que de verdad se están usando (.env o por defecto)."""
         row = self.repository.llm_get_params()
-        if row is None:
-            return {**DEFAULT_PARAMS, "verificacion_activa": None, "guardados": False}
+        if row is not None:
+            return self._stored(row)
+        return self._without_row(self.resolve().origin == "panel" if panel is None else panel)
+
+    @staticmethod
+    def _stored(row: dict) -> dict:
         return {**{k: row[k] for k in (*DEFAULT_PARAMS, "verificacion_activa")}, "guardados": True}
+
+    def overview(self, env_enabled: bool) -> dict:
+        """Lo que pinta la página, con las lecturas a Supabase en paralelo (cada una tarda)."""
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            providers = pool.submit(self.list_providers)
+            params = pool.submit(self.repository.llm_get_params)
+            changes = pool.submit(self.changes)
+            listed, row, log = providers.result(), params.result(), changes.result()
+        panel = any(p["activo"] for p in listed)
+        parametros = self._stored(row) if row else self._without_row(panel)
+        enabled = parametros["verificacion_activa"]
+        return {
+            "proveedores": listed, "parametros": parametros, "origen": "panel" if panel else "entorno",
+            "verificacion_efectiva": env_enabled if enabled is None else enabled, "cambios": log,
+        }
+
+    def _without_row(self, panel: bool) -> dict:
+        values = dict(DEFAULT_PARAMS)
+        env = None
+        if not panel:
+            try:
+                env = self._env_settings()
+            except ValueError:
+                env = None
+        if env is not None:
+            values = {"temperatura": env.temperature, "max_tokens": env.max_tokens, "timeout_segundos": env.timeout}
+        return {**values, "verificacion_activa": None, "guardados": False}
 
     def save_params(self, data: ParamsIn, user) -> dict:
         before = self.get_params()
@@ -305,6 +340,8 @@ class LlmConfigService:
                 ok=False,
                 mensaje="No se pudo descifrar la clave guardada (¿cambió LLM_CONFIG_SECRET?). Vuelve a guardarla.",
             )
+        if key is None and not _is_own_server(row["base_url"]):
+            return ProbeResult(ok=False, mensaje="Este proveedor no tiene clave.")
         settings = LlmSettings(
             base_url=row["base_url"].rstrip("/"), model=row["modelo"], api_key=key,
             timeout=min(float(params["timeout_segundos"]), PROBE_MAX_TIMEOUT), provider=row["nombre"],
@@ -330,7 +367,28 @@ def _ms(started: float) -> int:
     return round((time.monotonic() - started) * 1000)
 
 
+def _is_own_server(url: str) -> bool:
+    """Servidor propio (localhost, red privada o nombre sin punto): no exige clave."""
+    host = urlparse(url).hostname or ""
+    if host == "localhost" or "." not in host and ":" not in host:
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return host.endswith(".local")
+    return address.is_private or address.is_loopback
+
+
 def _readable(error: LlmError) -> str:
+    status = error.status
+    if error.code == "tiempo_agotado":
+        return "No respondió a tiempo."
+    if error.code == "no_autorizado" or status in (400, 401, 403):
+        return f"La clave falta o no es válida, o el modelo no existe (HTTP {status})."
+    if status == 404:
+        return "La URL o el modelo no existen (HTTP 404)."
+    if status == 429:
+        return "Límite de uso del proveedor alcanzado (HTTP 429)."
     if isinstance(error, LlmUnavailable):
         return str(error)
     return "El proveedor respondió, pero no con el formato esperado (JSON)."
