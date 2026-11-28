@@ -13,7 +13,7 @@ import httpx
 from backend.core.config import FactCheckSettings, LlmSettings, SearchSettings
 from backend.services.llm_client import LlmClient, LlmInvalidResponse, LlmUnavailable, parse_json_object
 from backend.services.verification import verificador as ver
-from backend.services.verification.busqueda import BusquedaError, Buscador, FactCheck, Resultado, armar_consulta
+from backend.services.verification.busqueda import BusquedaError, Buscador, FactCheck, Resultado, armar_consulta, armar_consulta_corta
 from backend.services.verification.proveedores import PRESETS
 from backend.services.verification.sitios import SITIOS, seccion_excluida, tipo_de
 from backend.services.verification.worker import VerificationSettings, VerificationWorker
@@ -83,6 +83,33 @@ class ConsultaTests(unittest.TestCase):
 
     def test_sin_contenido(self):
         self.assertEqual(armar_consulta("¡Urgente!\nCompartir"), "")
+
+
+class ConsultaCortaTests(unittest.TestCase):
+    def test_palabras_clave_del_comienzo(self):
+        texto = ("¡URGENTE! 🚨 Compartir\nEl presidente del Consejo de Ministros anunció que el Gobierno entregará 1 480 canastas "
+                 "de alimentos a las familias damnificadas de Piura. Más información en https://x.pe/a")
+        corta = armar_consulta_corta(texto)
+        self.assertEqual(corta, "presidente Consejo Ministros Gobierno entregará 1 480 canastas")
+        self.assertLessEqual(len(corta.split()), 8)
+        for ruido in ("http", "URGENTE", "🚨", " el ", " de "):
+            self.assertNotIn(ruido, f" {corta} ")
+
+    def test_sin_repetidas_ni_vacias_y_con_cifras(self):
+        corta = armar_consulta_corta("La inflación en el Perú fue de 3,5 % en octubre. La inflación bajó, dijo el BCR.")
+        self.assertEqual(corta.split().count("inflación"), 1)
+        self.assertIn("BCR", corta)
+        self.assertEqual(armar_consulta_corta("¡Urgente!\nCompartir"), "")
+
+    def test_el_buscador_la_usa_en_fact_check_y_tavily_sigue_con_la_larga(self):
+        fc, tv = [], []
+        consulta = "El presidente anunció que el Gobierno entregará canastas de alimentos a las familias damnificadas de Piura."
+        buscador = buscador_fc({"results": []}, {"claims": []}, vistos=fc)
+        buscador._client = httpx.Client(transport=httpx.MockTransport(lambda r: (tv.append(r), httpx.Response(200, json={"results": []}))[1]))
+        buscador.buscar(consulta)
+        self.assertEqual(fc[0].url.params["query"], armar_consulta_corta(consulta))
+        self.assertLess(len(fc[0].url.params["query"].split()), 9)
+        self.assertEqual(json.loads(tv[0].content)["query"], consulta)
 
 
 class BuscadorTests(unittest.TestCase):
@@ -258,7 +285,7 @@ class SitiosTests(unittest.TestCase):
 class FactCheckTests(unittest.TestCase):
     def test_acepta_solo_verificadores_y_los_convierte(self):
         vistos = []
-        res = buscador_fc({"results": []}, FACTCHECK, vistos=vistos).buscar("consulta")
+        res = buscador_fc({"results": []}, FACTCHECK, vistos=vistos).buscar("El sol subirá mañana")
         self.assertEqual([r.dominio for r in res], ["maldita.es", "factual.afp.com", "larepublica.pe"])
         self.assertTrue(all(r.tipo == "verificador" and r.origen == "factcheck" for r in res))
         self.assertEqual(res[0].extracto, "Afirmación: El sol subirá 50 % · Calificación del verificador: Falso")
@@ -266,17 +293,17 @@ class FactCheckTests(unittest.TestCase):
         pedido = vistos[0]
         self.assertEqual(pedido.url.params["languageCode"], "es")
         self.assertEqual(pedido.url.params["pageSize"], "10")
-        self.assertEqual(pedido.url.params["query"], "consulta")
+        self.assertEqual(pedido.url.params["query"], "sol subirá mañana")
         self.assertEqual(pedido.headers["x-goog-api-key"], "fc-clave")
 
     def test_dedup_con_tavily_por_url_y_orden(self):
         payload = tavily(("Otro título", "https://maldita.es/x", "c"), ("Medio", "https://rpp.pe/a", "c"))
-        res = buscador_fc(payload, FACTCHECK).buscar("q")
+        res = buscador_fc(payload, FACTCHECK).buscar("El sol subirá mañana")
         self.assertEqual([(r.n, r.origen) for r in res], [(1, "factcheck"), (2, "factcheck"), (3, "factcheck"), (4, "busqueda")])
 
     def test_si_falla_se_sigue_con_tavily(self):
         for kwargs in ({"fc_payload": None}, {"fc_payload": {}, "fc_status": 500}, {"fc_payload": {"claims": "x"}}):
-            res = buscador_fc(tavily(("Medio", "https://rpp.pe/a", "c")), **kwargs).buscar("q")
+            res = buscador_fc(tavily(("Medio", "https://rpp.pe/a", "c")), **kwargs).buscar("El sol subirá mañana")
             self.assertEqual([r.origen for r in res], ["busqueda"])
 
     def test_es_opcional_por_entorno(self):
@@ -381,6 +408,38 @@ class ClienteLlmTests(unittest.TestCase):
         llm, pedidos = llm_con([httpx.Response(429, headers={"Retry-After": "3"}), {"a": 1}])
         self.assertEqual(llm.complete_json("s", "u"), {"a": 1})
         self.assertIn(("sleep", 3.0), pedidos)
+
+    def test_timeout_se_reintenta_una_sola_vez(self):
+        llamadas = []
+
+        def handler(request):
+            llamadas.append(1)
+            if len(llamadas) <= 1:
+                raise httpx.ReadTimeout("lento")
+            return httpx.Response(200, json={"choices": [{"message": {"content": "{\"a\": 1}"}}]})
+
+        settings = LlmSettings("http://llm.test/v1", "m", CLAVE, 5.0, "groq")
+        llm = LlmClient(settings, transport=httpx.MockTransport(handler), sleep=lambda s: None)
+        self.assertEqual(llm.complete_json("s", "u"), {"a": 1})
+        self.assertEqual(len(llamadas), 2)
+        llamadas.clear()
+
+        def siempre_lento(request):
+            llamadas.append(1)
+            raise httpx.ReadTimeout("lento")
+
+        llm = LlmClient(settings, transport=httpx.MockTransport(siempre_lento), sleep=lambda s: None)
+        with self.assertRaises(LlmUnavailable) as e:
+            llm.complete_json("s", "u")
+        self.assertEqual((e.exception.code, len(llamadas)), ("tiempo_agotado", 2))
+
+    def test_extracto_enviado_al_llm_recortado_a_300(self):
+        largo = Resultado(1, "T", "https://rpp.pe/a", "rpp.pe", None, "palabra " * 60)
+        usuario = ver.armar_mensaje("noticia", [largo])
+        linea = [l for l in usuario.splitlines() if l.startswith("[1]")][0]
+        self.assertLessEqual(len(linea.split(" — ", 3)[3]), 301)
+        fc = Resultado(1, "T", "https://maldita.es/a", "maldita.es", None, "Afirmación: " + "x " * 100 + "· Calificación del verificador: Falso", "verificador", "factcheck")
+        self.assertIn("Calificación del verificador: Falso", ver.armar_mensaje("noticia", [fc]))
 
     def test_5xx_agota_reintentos_y_401_no(self):
         llm, pedidos = llm_con([httpx.Response(503)] * 3)
