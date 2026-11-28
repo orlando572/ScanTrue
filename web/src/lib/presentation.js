@@ -287,3 +287,20 @@ export const CASE_CUTS = {
   final_incompleto: 'Se quita la oración final, que quedó cortada.',
   oraciones_sueltas: 'Alguna oración no cabe en un fragmento y se deja fuera.',
 };
+
+// Estado de la comprobación (issue #20): `comprobacion` lo calcula el backend. Devuelve null
+// si el campo no viene (APIs viejas), para no mostrar nada.
+const COMPROBACION = {
+  pendiente: { label: 'Pendiente de comprobar', tone: null, icon: 'question' },
+  comprobada_llm: { label: 'Comprobada por el LLM', tone: 'ok', icon: 'check' },
+  comprobada_admin: { label: 'Comprobada por un administrador', tone: 'ok', icon: 'check' },
+  no_comprobada: { label: 'No se pudo comprobar', tone: 'warn', icon: 'alert' },
+};
+
+export function presentComprobacion(comprobacion) {
+  const base = COMPROBACION[comprobacion?.estado];
+  if (!base) return null;
+  const withDate = comprobacion.estado === 'comprobada_llm' || comprobacion.estado === 'comprobada_admin';
+  const date = withDate && comprobacion.fecha ? formatDate(comprobacion.fecha) : null;
+  return { ...base, date, text: date ? `${base.label} · ${date}` : base.label };
+}

@@ -312,6 +312,41 @@ ese mismo prefijo. Si falta el tokenizador de BETO, la degradación usa solo BiL
 y guarda sus primeras 192 palabras. El mínimo es una decisión operativa, no una mejora de precisión
 demostrada.
 
+## Estado «Comprobada» y avisos
+
+Cada análisis del historial (`GET /analisis`, `GET /analisis/{id}`) y de la web
+(`GET /publico/analisis`, `GET /publico/analisis/{id}`) trae `comprobacion`:
+`pendiente`, `comprobada_llm`, `comprobada_admin` o `no_comprobada`, con la fecha,
+la conclusión del LLM y la decisión del administrador (reglas en
+`services/comprobacion.py`; contrato en `docs/avisos/contrato_issue_20.md`).
+`verificaciones_web` y `revisiones` solo las lee `service_role`, así que el backend las
+pide con `SUPABASE_SECRET_KEY`, en una consulta por página y filtrando por los ids ya obtenidos.
+
+Los avisos (migración `017_avisos.sql`; reverso en `db/rollback/017_revertir_avisos.sql`) se
+registran cuando termina la verificación del LLM y cuando un administrador aprueba o corrige un
+caso. Las rutas `/avisos` exigen la sesión de una cuenta (los invitados reciben 403). Un fallo al
+registrar el aviso o al enviar el push solo queda en el log.
+
+Notificaciones del sistema con Web Push (VAPID). Genera el par una vez y pégalo en `backend/.env`,
+cada variable en su propia línea (si lo agregas con `>>`, revisa que el archivo termine en salto de
+línea, o la primera llave queda pegada a la línea anterior):
+
+```bash
+PYTHONPATH=backend/.deps bilstm/.venv/bin/python -c "from py_vapid import Vapid; import base64; from cryptography.hazmat.primitives import serialization as s; v=Vapid(); v.generate_keys(); print('VAPID_PRIVATE_KEY=' + base64.urlsafe_b64encode(v.private_key.private_numbers().private_value.to_bytes(32, 'big')).decode().rstrip('=')); print('VAPID_PUBLIC_KEY=' + base64.urlsafe_b64encode(v.public_key.public_bytes(s.Encoding.X962, s.PublicFormat.UncompressedPoint)).decode().rstrip('='))"
+```
+
+| Variable | Contenido |
+| --- | --- |
+| `VAPID_PUBLIC_KEY` | Clave pública; la extensión la pide en `GET /avisos/push/clave` |
+| `VAPID_PRIVATE_KEY` | Clave privada, solo en el backend |
+| `VAPID_SUBJECT` | Contacto para el servicio de push: `mailto:correo` o `https://dominio` (sin ruta; si la tiene, se usa solo el dominio) |
+
+Sin las tres no hay push: `GET /avisos/push/clave` devuelve `{"clave_publica": null}` y los avisos
+se crean igual. Solo se aceptan suscripciones `https` de `fcm.googleapis.com`,
+`jmtNN.google.com` (Chrome), `updates.push.services.mozilla.com`, `web.push.apple.com` y `*.notify.windows.com` (otras, 422);
+el envío tiene TTL de 7 días y 10 s de espera, y la suscripción se borra si el servicio responde
+404 o 410. Dependencia: `pywebpush`.
+
 ## Verificación operativa
 
 Con Anvil iniciado, el contrato desplegado y Auth anónimo habilitado, ejecuta

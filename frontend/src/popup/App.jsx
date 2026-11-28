@@ -5,6 +5,7 @@ import ResultScreen from './screens/ResultScreen.jsx';
 import BreakdownScreen from './screens/BreakdownScreen.jsx';
 import HistoryScreen from './screens/HistoryScreen.jsx';
 import HistoryDetailScreen from './screens/HistoryDetailScreen.jsx';
+import NoticesScreen from './screens/NoticesScreen.jsx';
 import MetricsScreen from './screens/MetricsScreen.jsx';
 import AccountScreen from './screens/AccountScreen.jsx';
 import RegisterScreen from './screens/RegisterScreen.jsx';
@@ -17,6 +18,9 @@ import VectorField from '../../../web/src/components/VectorField.jsx';
 import { countWords, hasSelectionText, meterState, presentFragments, resultForSelection } from './selection-presentation.js';
 import { keepsSource, sourceOf } from '../shared/selection.js';
 import { presentLlmStatus, presentServices } from './service-presentation.js';
+import { backScreen, openScreen, sectionFor } from './navigation.js';
+import { bellLabel, unreadBadgeText } from './notice-presentation.js';
+import { NOTICE_PUSHED_KEY, PENDING_NOTICE_KEY, parsePendingNotice } from '../shared/notices.js';
 import scanTrueMark from './assets/scantrue-mark.svg';
 
 // Misma App en el panel lateral (sidepanel.html) y en el popup (popup.html).
@@ -27,11 +31,12 @@ const NOTICE_MS = 6000;
 // Tiempo que se muestra en el panel el aviso de un fragmento rechazado.
 const REJECTED_MS = 6000;
 
-const titles = { P01: 'Inicio', P02: 'Texto para analizar', P04: 'Analizando texto', P05: 'Resultado del análisis', P06: 'Desglose por modelo', P07: 'Historial de análisis', P08: 'Análisis anterior', P09: 'Pruebas del modelo', P11: 'Cuenta', P12: 'Crear cuenta', P13: 'Iniciar sesión' };
+const titles = { P01: 'Inicio', P02: 'Texto para analizar', P04: 'Analizando texto', P05: 'Resultado del análisis', P06: 'Desglose por modelo', P07: 'Historial de análisis', P08: 'Análisis anterior', P09: 'Pruebas del modelo', P10: 'Notificaciones', P11: 'Cuenta', P12: 'Crear cuenta', P13: 'Iniciar sesión' };
 
 function Icon({ name }) {
   const paths = {
     history: <><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" /><path d="M12 7v5l3 2" /></>,
+    bell: <><path d="M6 17v-6a6 6 0 0 1 12 0v6l2 2H4z" /><path d="M10 21h4" /></>,
     metrics: <><path d="M3 20h18" /><path d="M5 17v-5h3v5M10.5 17V5h3v12M16 17V9h3v8" /></>,
     account: <><path d="M12 3l4 4-4 4-4-4z" /><path d="M4 21v-3l4-4h8l4 4v3" /></>,
     back: <path d="m14 5-7 7 7 7" />,
@@ -263,6 +268,11 @@ export default function App() {
   const [detailDeleting, setDetailDeleting] = useState(false);
   const [accountSigningOut, setAccountSigningOut] = useState(false);
   const [accountNotice, setAccountNotice] = useState(null);
+  // Avisos sin leer (el número de la campana) y el aviso que se debe abrir al entrar a Notificaciones.
+  const [unread, setUnread] = useState(0);
+  const [noticeFocus, setNoticeFocus] = useState(null);
+  // Cambia con cada push recibido: la pantalla de avisos abierta se recarga sola.
+  const [noticesVersion, setNoticesVersion] = useState(0);
   const analysisLock = useRef(false);
   const draftWrite = useRef(Promise.resolve());
   const draftVersion = useRef(0);
@@ -294,6 +304,22 @@ export default function App() {
   }, []);
 
   useEffect(() => { refreshHealth(); }, [refreshHealth]);
+  const refreshUnread = () => {
+    sendExtensionMessage({ type: 'GET_UNREAD_COUNT' })
+      .then((response) => setUnread(response?.ok && Number.isInteger(response.unread) ? response.unread : 0))
+      .catch(() => {});
+  };
+  // El service worker guarda el aviso que se tocó en la notificación del sistema; aquí se abre.
+  const consumePendingNotice = async () => {
+    try {
+      const stored = (await chrome.storage.session.get(PENDING_NOTICE_KEY))[PENDING_NOTICE_KEY];
+      const pending = parsePendingNotice(stored);
+      if (!pending) return;
+      await chrome.storage.session.remove(PENDING_NOTICE_KEY);
+      setNoticeFocus({ ...pending, nonce: Date.now() });
+      setStack(['P01', 'P10']);
+    } catch { /* Sin almacenamiento: no hay aviso pendiente. */ }
+  };
   useEffect(() => {
     Promise.allSettled([
       sendExtensionMessage({ type: 'GET_PENDING_SELECTION' }),
@@ -313,11 +339,21 @@ export default function App() {
         setStack(['P01', 'P02']);
         if (foundOperation?.status === 'validation') setAnalysisError(validationMessage(foundOperation));
       }
-    }).catch(() => {});
+    }).catch(() => {}).then(() => consumePendingNotice());
+
+    // Al abrir el panel se deja al día el número de avisos; no hay consultas periódicas.
+    refreshUnread();
 
     if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return;
     const handleChange = (changes, area) => {
       if (area !== 'session') return;
+      if (changes[PENDING_NOTICE_KEY]?.newValue) void consumePendingNotice();
+      const pushed = changes[NOTICE_PUSHED_KEY]?.newValue;
+      if (pushed) {
+        if (Number.isInteger(pushed.unread) && pushed.unread >= 0) setUnread(pushed.unread);
+        else refreshUnread();
+        setNoticesVersion((version) => version + 1);
+      }
       if ('selectionTargetTabId' in changes) setSelectionMode(changes.selectionTargetTabId.newValue !== undefined);
       if ('selectionNotice' in changes) setSelectionNotice(changes.selectionNotice.newValue ?? null);
       const pendingChange = changes.pendingSelection?.newValue;
@@ -366,13 +402,9 @@ export default function App() {
       historyScroll.current = null;
       setDeletedAnalysis(null);
     }
-    setStack((items) => {
-      if (screen === 'P07' && items.includes('P07')) return items.slice(0, items.indexOf('P07') + 1);
-      if (['P12', 'P13'].includes(items.at(-1)) && ['P12', 'P13'].includes(screen)) return [...items.slice(0, -1), screen];
-      return [...items, screen];
-    });
+    setStack((items) => openScreen(items, screen));
   };
-  const back = () => setStack((items) => items.length > 1 ? items.slice(0, -1) : items);
+  const back = () => setStack((items) => backScreen(items));
   const editSelection = (text) => {
     // Recortar el texto marcado conserva la página de origen; añadir texto que no estaba en
     // ella la quita (vuelve si se deshace el cambio). Vaciarlo borra también la página marcada.
@@ -520,7 +552,7 @@ export default function App() {
         text: account.guestHistorySkipped
           ? 'Sesión iniciada sin incorporar el historial invitado.'
           : count > 0
-            ? `Sesión iniciada. Se incorporaron ${count} análisis de tu historial invitado.`
+            ? `Sesión iniciada. Se sumaron ${count} análisis a tu historial.`
             : 'Sesión iniciada.',
         autoHide: true,
       });
@@ -530,9 +562,12 @@ export default function App() {
       setSelectedAnalysisId(null);
     }
     setStack(['P01', 'P11']);
+    refreshUnread();
   };
 
-  const section = ['P07', 'P08'].includes(current) ? 'history' : current === 'P09' ? 'metrics' : ['P11', 'P12', 'P13'].includes(current) ? 'account' : null;
+  const section = sectionFor(current, stack);
+  const fromNotices = stack.includes('P10') && !stack.includes('P07');
+  const bellCount = unreadBadgeText(unread);
 
   return <>
   {/* Fondo: campo vectorial a plena luz en el inicio y atenuado en las vistas de lectura. */}
@@ -544,6 +579,7 @@ export default function App() {
       <Brand onHome={() => setStack(['P01'])} disabled={detailDeleting || accountSigningOut} />
       <nav aria-label="Navegación principal" className="flex items-center gap-1.5">
         <button type="button" className="icon-button" aria-label="Historial" title="Historial" aria-current={section === 'history' ? 'page' : undefined} onClick={() => open('P07')} disabled={detailDeleting || accountSigningOut}><Icon name="history" /></button>
+        <button type="button" className="icon-button" aria-label={bellLabel(unread)} title="Notificaciones" aria-current={section === 'notices' ? 'page' : undefined} onClick={() => open('P10')} disabled={detailDeleting || accountSigningOut}><Icon name="bell" />{bellCount && <span className="bell-count" aria-hidden="true">{bellCount}</span>}</button>
         <button type="button" className="icon-button" aria-label="Pruebas del modelo" title="Pruebas del modelo" aria-current={section === 'metrics' ? 'page' : undefined} onClick={() => open('P09')} disabled={detailDeleting || accountSigningOut}><Icon name="metrics" /></button>
         <button type="button" className="icon-button" aria-label="Cuenta" title="Cuenta" aria-current={section === 'account' ? 'page' : undefined} onClick={() => open('P11')} disabled={detailDeleting || accountSigningOut}><Icon name="account" /></button>
       </nav>
@@ -569,17 +605,19 @@ export default function App() {
           {hasSelectionText(selection) && <button type="button" className="text-link mt-4 w-fit" onClick={() => open('P02')}>Ver texto para analizar</button>}
         </div>
       </> : <>
-        {current !== 'P02' && current !== 'P04' && current !== 'P05' && current !== 'P06' && current !== 'P07' && current !== 'P08' && current !== 'P09' && current !== 'P11' && current !== 'P12' && current !== 'P13' && <button type="button" className="text-link mb-5 flex w-fit items-center gap-1.5" onClick={back}><span className="size-5"><Icon name="back" /></span>Volver</button>}
+        {current !== 'P02' && current !== 'P04' && current !== 'P05' && current !== 'P06' && current !== 'P07' && current !== 'P08' && current !== 'P09' && current !== 'P10' && current !== 'P11' && current !== 'P12' && current !== 'P13' && <button type="button" className="text-link mb-5 flex w-fit items-center gap-1.5" onClick={back}><span className="size-5"><Icon name="back" /></span>Volver</button>}
         {stack.includes('P07') && <div hidden={current !== 'P07'}><HistoryScreen deletedAnalysis={deletedAnalysis} onBack={back} onOpen={(id) => { historyScroll.current = popupScroll.current?.scrollTop ?? 0; setHistoryDetail(null); setSelectedAnalysisId(id); open('P08'); }} onChooseText={() => setStack(['P01'])} /></div>}
-        {stack.includes('P08') && selectedAnalysisId && <div hidden={current !== 'P08'}><HistoryDetailScreen key={selectedAnalysisId} id={selectedAnalysisId} onBack={back} onLoaded={setHistoryDetail} onDeletingChange={setDetailDeleting} onBreakdown={(item) => { setHistoryDetail(item); open('P06'); }} onDeleted={(id) => { setDeletedAnalysis({ id }); setHistoryDetail(null); setSelectedAnalysisId(null); back(); }} /></div>}
+        {stack.includes('P10') && <div hidden={current !== 'P10'}><NoticesScreen unread={unread} focus={noticeFocus} version={noticesVersion} deletedAnalysis={deletedAnalysis} onUnread={setUnread} onBack={back} onAccount={() => open('P11')} onOpenResult={(id) => { setHistoryDetail(null); setSelectedAnalysisId(id); open('P08'); }} /></div>}
+        {stack.includes('P08') && selectedAnalysisId && <div hidden={current !== 'P08'}><HistoryDetailScreen key={selectedAnalysisId} id={selectedAnalysisId} backLabel={fromNotices ? 'Volver a notificaciones' : 'Volver al historial'} onBack={back} onLoaded={setHistoryDetail} onDeletingChange={setDetailDeleting} onBreakdown={(item) => { setHistoryDetail(item); open('P06'); }} onDeleted={(id) => { setDeletedAnalysis({ id }); setHistoryDetail(null); setSelectedAnalysisId(null); back(); }} /></div>}
         {current === 'P02' && selection ? <SelectionScreen selection={selection} llmNotice={presentLlmStatus(healthData, health).notice} error={analysisError || selectionError} selecting={selecting} selectionMode={selectionMode} submitting={submitting} notice={selectionNotice} conflict={conflict} hasResult={resultForSelection(operation, selection)} onViewResult={() => open('P05')} onAnalyze={analyze} onAddText={() => startSelection()} onRestart={() => startSelection(true)} onKeep={() => setConflict(null)} onDismissNotice={dismissNotice} onStop={stopSelectionMode} onEdit={editSelection} onBack={back} onRemoveFragment={removeFragment} onClear={clearSelection} />
           : current === 'P04' ? <AnalysisScreen operation={operation} onHistory={() => open('P07')} onBack={() => setStack(['P01', 'P02'])} onRetry={analyze} />
           : current === 'P05' ? <ResultScreen result={operation?.result} url={selection?.url} text={selection?.text} onBack={back} onBreakdown={() => open('P06')} onStartOver={startOver} clearing={clearing} error={resultError} />
           : current === 'P06' ? <BreakdownScreen result={stack.at(-2) === 'P08' ? historyDetail : operation?.result} onBack={back} />
           : current === 'P07' ? null
           : current === 'P08' ? null
+          : current === 'P10' ? null
           : current === 'P09' ? <MetricsScreen onBack={back} />
-          : current === 'P11' ? <AccountScreen notice={accountNotice} noticeMs={NOTICE_MS} onBack={back} onLogin={() => { setAccountNotice(null); open('P13'); }} onRegister={() => { setAccountNotice(null); open('P12'); }} onSigningOutChange={setAccountSigningOut} onSignedOut={() => { setAccountNotice(null); setOperation(null); setSelection(null); setHistoryDetail(null); setSelectedAnalysisId(null); setStack(['P01', 'P11']); }} />
+          : current === 'P11' ? <AccountScreen notice={accountNotice} noticeMs={NOTICE_MS} onBack={back} onLogin={() => { setAccountNotice(null); open('P13'); }} onRegister={() => { setAccountNotice(null); open('P12'); }} onSigningOutChange={setAccountSigningOut} onSignedOut={() => { setAccountNotice(null); setOperation(null); setSelection(null); setHistoryDetail(null); setSelectedAnalysisId(null); setUnread(0); setNoticeFocus(null); setStack(['P01', 'P11']); }} />
           : current === 'P12' ? <RegisterScreen onBack={back} onLogin={() => open('P13')} onComplete={accountCompleted} />
           : current === 'P13' ? <LoginScreen onBack={back} onRegister={() => open('P12')} onComplete={accountCompleted} />
           : <><h1 className="screen-title">{titles[current]}</h1><p className="mt-4 text-sm text-muted">Sección en preparación.</p></>}

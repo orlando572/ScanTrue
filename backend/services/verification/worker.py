@@ -104,6 +104,7 @@ class VerificationWorker:
         reservation_seconds: int = RESERVATION_SECONDS,
         waits: tuple[int, ...] = RETRY_WAITS,
         enabled: Callable[[], bool] | None = None,
+        notifier=None,
     ) -> None:
         self.repository = repository
         self.settings = settings
@@ -111,6 +112,8 @@ class VerificationWorker:
         self.reservation_seconds = reservation_seconds
         self.waits = waits
         self.paused = False
+        # Avisa a quien subió el análisis (issue #20); None = sin avisos.
+        self.notifier = notifier
         # Interruptor vigente (panel o .env); sin él, el valor del .env al arrancar.
         self._enabled = enabled or (lambda: settings.enabled)
         # Si la reserva vence antes que el caso, otro intento lo tomaría mientras este sigue trabajando.
@@ -144,6 +147,7 @@ class VerificationWorker:
         try:
             # Paso 0: si el mismo texto ya tiene una verificación vigente, se reutiliza.
             if self.repository.copy_verification(analysis_id, PROMPT_VERSION):
+                self._notify(analysis_id, None)
                 return True
             outcome = self.process(analysis_id)
             saved = self.repository.complete_verification(
@@ -157,12 +161,23 @@ class VerificationWorker:
             )
             if not saved:  # el propietario pudo borrar el análisis mientras se procesaba
                 logger.warning("La verificación %s ya no estaba en proceso", analysis_id)
+            else:
+                self._notify(analysis_id, outcome.conclusion)
         except Exception as error:
             code = getattr(error, "code", None)
             code = code if isinstance(code, str) else "error_interno"
             logger.exception("Falló la verificación %s (%s)", analysis_id, code)
             self._fail(analysis_id, code)
         return True
+
+    def _notify(self, analysis_id: UUID, conclusion: str | None) -> None:
+        """Un fallo del aviso nunca cuenta como fallo de la verificación: solo queda en el log."""
+        if self.notifier is None:
+            return
+        try:
+            self.notifier.llm_verified(analysis_id, conclusion)
+        except Exception:
+            logger.warning("No se pudo avisar de la verificación %s", analysis_id, exc_info=True)
 
     def _fail(self, analysis_id: UUID, code: str) -> None:
         try:

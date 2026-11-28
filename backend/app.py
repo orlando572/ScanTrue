@@ -15,6 +15,7 @@ from backend.api.history_routes import router as history_router
 from backend.api.blockchain_routes import router as blockchain_router
 from backend.api.identity_routes import router as identity_router
 from backend.api.metrics_routes import router as metrics_router
+from backend.api.notice_routes import router as notice_router
 from backend.api.public_routes import router as public_router
 from backend.api.vote_routes import router as vote_router
 from backend.api.routes import router as analysis_router
@@ -24,6 +25,7 @@ from backend.core.config import (
     AnalysisSettings,
     BlockchainSettings,
     LlmSettings,
+    PushSettings,
     SupabaseSettings,
     VerificationSettings,
     llm_config_secret,
@@ -36,9 +38,11 @@ from backend.services.identity import (
     InvalidSessionError,
     SupabaseAuthUnavailable,
 )
+from backend.services.avisos import Notifier
 from backend.services.llm_config import LlmConfigService
 from backend.services.llm_status import LlmProbe
 from backend.services.model_registry import ModelDeploymentManager
+from backend.services.push import PushSender
 from backend.services.training import TrainingManager
 from backend.services.verification.verificador import build_verifier
 from backend.services.verification.worker import VerificationWorker
@@ -81,6 +85,18 @@ async def lifespan(app: FastAPI):
         except ValueError:
             logger.exception("La configuración del LLM no es válida")
             app.state.llm_probe = LlmProbe(None)
+    # Avisos (issue #20): se registran con la clave de servicio; el push solo existe con llaves VAPID.
+    try:
+        push_settings = PushSettings.from_environment()
+    except Exception:
+        logger.exception("La configuración de Web Push no es válida; sin push")
+        push_settings = None
+    app.state.push_settings = push_settings
+    notifier = (
+        Notifier(repository, PushSender(push_settings) if push_settings else None)
+        if repository and settings.secret_key else None
+    )
+    app.state.notifier = notifier
     # Cola de verificación web (incremento 2): apagada salvo VERIFICATION_ENABLED=true.
     try:
         verification_settings = VerificationSettings.from_environment()
@@ -101,6 +117,7 @@ async def lifespan(app: FastAPI):
                     repository, verification_settings, process=verifier,
                     enabled=(lambda: llm_config.verification_enabled(verification_settings.enabled))
                     if llm_config else None,
+                    notifier=notifier,
                 )
                 app.state.verification_worker = worker  # el panel (Fase 6) lo pausa y reanuda
                 verification_task = asyncio.create_task(worker.run())
@@ -142,6 +159,7 @@ app = FastAPI(
 app.include_router(analysis_router)
 app.include_router(identity_router)
 app.include_router(history_router)
+app.include_router(notice_router)
 app.include_router(metrics_router)
 app.include_router(blockchain_router)
 app.include_router(public_router)

@@ -7,7 +7,7 @@ import {
 import { ErrorState, Icon, Loader, SegmentBar } from '../components/ui.jsx';
 import { publicApi } from '../lib/api.js';
 import { useLoad } from '../lib/hooks.js';
-import { CRITERIA, percent, presentAnalysis, presentDiscrepancy, readSplit } from '../lib/presentation.js';
+import { CRITERIA, percent, presentAnalysis, presentComprobacion, presentDiscrepancy, readSplit } from '../lib/presentation.js';
 
 const CHECKS = {
   registro_coincide: { tag: 'tag--ok', short: 'Coincide', text: 'El análisis no ha cambiado desde que se guardó.' },
@@ -238,6 +238,7 @@ export default function ResultDetail() {
   const original = data.texto_original ?? data.texto;
   const unified = data.resultado_unificado;
   const discrepancy = presentDiscrepancy(view);
+  const comprobacion = presentComprobacion(data.comprobacion);
 
   return (
     <div className="shell">
@@ -249,6 +250,12 @@ export default function ResultDetail() {
           {view.words && <span>{view.words}</span>}
           {view.truncated && <span className="tag" title="El texto superaba lo que leen los modelos; se analizó el comienzo.">Se leyó solo el comienzo</span>}
           <StatusTags view={view} chain={false} />
+          {comprobacion && (
+            <span className={comprobacion.tone ? `tag tag--${comprobacion.tone}` : 'tag'}>
+              <span style={{ display: 'inline-flex', width: 12, height: 12 }}><Icon name={comprobacion.icon} /></span>
+              {comprobacion.text}
+            </span>
+          )}
         </div>
       </header>
 
