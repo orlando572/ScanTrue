@@ -43,9 +43,9 @@ test('un preset rellena URL, modelo y cuerpo extra', () => {
 });
 
 test('los parámetros se validan por rango', () => {
-  const good = { temperatura: '0.3', max_tokens: '800', timeout_segundos: '60', verificacion_activa: true };
-  assert.deepEqual(validateParams(good).payload, { temperatura: 0.3, max_tokens: 800, timeout_segundos: 60, verificacion_activa: true });
-  for (const [field, value] of [['temperatura', '2.5'], ['temperatura', '-1'], ['temperatura', ''], ['max_tokens', '10'], ['max_tokens', '800.5'], ['max_tokens', '9000'], ['timeout_segundos', '1'], ['timeout_segundos', '700'], ['timeout_segundos', 'abc']]) {
+  const good = { max_tokens: '800', timeout_segundos: '60', verificacion_activa: true };
+  assert.deepEqual(validateParams(good).payload, { max_tokens: 800, timeout_segundos: 60, verificacion_activa: true });
+  for (const [field, value] of [['max_tokens', '10'], ['max_tokens', '800.5'], ['max_tokens', '9000'], ['timeout_segundos', '1'], ['timeout_segundos', '700'], ['timeout_segundos', 'abc']]) {
     assert.ok(validateParams({ ...good, [field]: value }).errors[field], `${field}=${value}`);
   }
 });
@@ -55,7 +55,7 @@ test('el registro nunca muestra la clave, solo cambiada o borrada', () => {
   assert.equal(describeChange({ accion: 'editar_proveedor', detalle: { proveedor: 'A', campos: ['modelo'], clave: 'borrada' } }), 'Editó «A»: modelo, clave borrada');
   assert.equal(describeChange({ accion: 'activar_proveedor', detalle: { proveedor: 'A' } }), 'Activó el proveedor «A»');
   assert.equal(describeChange({ accion: 'borrar_proveedor', detalle: { proveedor: 'A', estaba_activo: true } }), 'Borró el proveedor «A» (estaba activo)');
-  assert.equal(describeChange({ accion: 'cambiar_parametros', detalle: { campos: { temperatura: { de: 0, a: 1 }, verificacion_activa: { de: true, a: false } } } }), 'Cambió parámetros: temperatura 0 a 1, verificación apagada');
+  assert.equal(describeChange({ accion: 'cambiar_parametros', detalle: { campos: { max_tokens: { de: 800, a: 500 }, verificacion_activa: { de: true, a: false } } } }), 'Cambió parámetros: máximo de tokens 800 a 500, verificación apagada');
 });
 
 test('la latencia se muestra en ms o s', () => {
@@ -65,7 +65,7 @@ test('la latencia se muestra en ms o s', () => {
 });
 
 test('sin parámetros guardados el formulario muestra lo efectivo, también el interruptor', () => {
-  const form = paramsToForm({ temperatura: 0, max_tokens: 800, timeout_segundos: 30, verificacion_activa: null }, false);
-  assert.deepEqual(form, { temperatura: '0', max_tokens: '800', timeout_segundos: '30', verificacion_activa: false });
-  assert.equal(paramsToForm({ temperatura: 0, max_tokens: 800, timeout_segundos: 30, verificacion_activa: true }, false).verificacion_activa, true);
+  const form = paramsToForm({ max_tokens: 800, timeout_segundos: 30, verificacion_activa: null }, false);
+  assert.deepEqual(form, { max_tokens: '800', timeout_segundos: '30', verificacion_activa: false });
+  assert.equal(paramsToForm({ max_tokens: 800, timeout_segundos: 30, verificacion_activa: true }, false).verificacion_activa, true);
 });

@@ -2,7 +2,6 @@
 // peticiones y texto del registro de cambios. Sin React, para poder probarla.
 
 export const LIMITS = {
-  temperatura: { min: 0, max: 2 },
   max_tokens: { min: 64, max: 8192 },
   timeout_segundos: { min: 5, max: 600 },
 };
@@ -72,13 +71,13 @@ export function validateProvider(form, { keyAvailable = true } = {}) {
 // `effective`: el interruptor que de verdad rige, para no cambiarlo sin querer al guardar.
 export function paramsToForm(params, effective = true) {
   return {
-    temperatura: String(params.temperatura), max_tokens: String(params.max_tokens),
+    max_tokens: String(params.max_tokens),
     timeout_segundos: String(params.timeout_segundos), verificacion_activa: params.verificacion_activa ?? effective,
   };
 }
 
 const PARAM_LABELS = {
-  temperatura: 'La temperatura', max_tokens: 'El máximo de tokens', timeout_segundos: 'El tiempo de espera',
+  max_tokens: 'El máximo de tokens', timeout_segundos: 'El tiempo de espera',
 };
 
 export function validateParams(form) {
@@ -96,7 +95,7 @@ export function validateParams(form) {
 }
 
 const FIELD_NAMES = { nombre: 'nombre', base_url: 'URL', modelo: 'modelo', cuerpo_extra: 'cuerpo extra',
-  temperatura: 'temperatura', max_tokens: 'máximo de tokens', timeout_segundos: 'tiempo de espera',
+  max_tokens: 'máximo de tokens', timeout_segundos: 'tiempo de espera',
   verificacion_activa: 'interruptor' };
 
 // Frase del registro de cambios; la clave nunca aparece, solo «clave cambiada/borrada».

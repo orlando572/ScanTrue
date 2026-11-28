@@ -76,7 +76,7 @@ VOTE_COLUMNS = "votos_total,votos_en_contra"
 LLM_PROVIDER_COLUMNS = (
     "id,nombre,base_url,modelo,tiene_clave,clave_ultimos4,cuerpo_extra,activo,creado_en,actualizado_en"
 )
-LLM_PARAM_COLUMNS = "temperatura,max_tokens,timeout_segundos,verificacion_activa,actualizado_en"
+LLM_PARAM_COLUMNS = "max_tokens,timeout_segundos,verificacion_activa,actualizado_en"
 # En las listas los fragmentos van abreviados; el detalle los devuelve completos.
 LIST_FRAGMENT_LENGTH = 700
 LIST_FRAGMENT_COUNT = 6

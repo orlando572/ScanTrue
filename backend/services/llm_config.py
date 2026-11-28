@@ -3,7 +3,7 @@
 Prioridad al resolver lo que usa cada verificación:
 
 1. El proveedor activo en Supabase (`config_llm_proveedores`) con los parámetros de
-   `config_llm_parametros` (temperatura, tokens, tiempo de espera).
+   `config_llm_parametros` (máximo de tokens y tiempo de espera; la temperatura es siempre 0).
 2. Si no hay proveedor activo (o la base no responde y nunca se leyó), el `.env` como siempre
    (`LLM_PROVIDER`, `LLM_API_KEY`...), con los parámetros de la base si existen.
 
@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_TTL = 15.0
 PROBE_MAX_TIMEOUT = 30.0
 PROBE_MAX_TOKENS = 32
-DEFAULT_PARAMS = {"temperatura": 0.0, "max_tokens": 800, "timeout_segundos": 120.0}
+DEFAULT_PARAMS = {"max_tokens": 800, "timeout_segundos": 120.0}
 FIELDS = ("nombre", "base_url", "modelo", "cuerpo_extra")
 
 
@@ -156,7 +156,7 @@ class LlmConfigService:
             settings = None
         if settings is not None and params:
             settings = replace(
-                settings, temperature=params["temperatura"], max_tokens=params["max_tokens"],
+                settings, max_tokens=params["max_tokens"],
                 timeout=params["timeout_segundos"],
             )
         return Resolved(settings, params["verificacion_activa"] if params else None, "entorno")
@@ -167,7 +167,7 @@ class LlmConfigService:
         settings = LlmSettings(
             base_url=row["base_url"].rstrip("/"), model=row["modelo"], api_key=api_key,
             timeout=float(params["timeout_segundos"]), provider=row["nombre"],
-            extra_body=row.get("cuerpo_extra") or None, temperature=float(params["temperatura"]),
+            extra_body=row.get("cuerpo_extra") or None,
             max_tokens=int(params["max_tokens"]),
         )
         enabled = params.get("verificacion_activa") if params is not DEFAULT_PARAMS else None
@@ -300,7 +300,7 @@ class LlmConfigService:
             except ValueError:
                 env = None
         if env is not None:
-            values = {"temperatura": env.temperature, "max_tokens": env.max_tokens, "timeout_segundos": env.timeout}
+            values = {"max_tokens": env.max_tokens, "timeout_segundos": env.timeout}
         return {**values, "verificacion_activa": None, "guardados": False}
 
     def save_params(self, data: ParamsIn, user) -> dict:

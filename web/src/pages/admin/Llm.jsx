@@ -141,7 +141,6 @@ function Params({ data, busy, onSave }) {
         </p>
       )}
       <div className="filter-grid">
-        {field('temperatura', 'Temperatura (0 a 2)', '0.1')}
         {field('max_tokens', 'Máximo de tokens (64 a 8192)', '1')}
         {field('timeout_segundos', 'Tiempo de espera, s (5 a 600)', '1')}
       </div>
