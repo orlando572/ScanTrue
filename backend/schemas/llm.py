@@ -1,25 +1,24 @@
 """Contratos del módulo «Verificación con IA» del panel. Ninguna respuesta lleva la clave."""
 
-import json
 from datetime import datetime
 from urllib.parse import urlparse
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
-# Claves del cuerpo que el panel no deja pisar: las pone el cliente del LLM.
-RESERVED_BODY_KEYS = frozenset({"model", "messages", "stream"})
-EXTRA_BODY_MAX_BYTES = 4000
+# Lo único que el panel escribe en el cuerpo extra: apagar el razonamiento (GLM).
+NO_THINKING_BODY = {"thinking": {"type": "disabled"}}
 
 
 class ProviderIn(BaseModel):
     nombre: str = Field(min_length=1, max_length=60)
     base_url: str = Field(max_length=500)
     modelo: str = Field(min_length=1, max_length=120)
-    # Vacía o ausente: conserva la clave actual (al editar). Para quitarla, `borrar_clave`.
+    # Obligatoria al crear; al editar, vacía o ausente conserva la clave actual.
     clave: str | None = Field(default=None, max_length=500)
-    borrar_clave: bool = False
-    cuerpo_extra: dict | None = None
+    # True: cuerpo extra {"thinking": {"type": "disabled"}}; False: ninguno; None: no tocarlo
+    # (al editar conserva lo que haya; al crear equivale a False).
+    sin_razonamiento: bool | None = None
 
     @field_validator("nombre", "modelo")
     @classmethod
@@ -46,17 +45,6 @@ class ProviderIn(BaseModel):
             return None
         if len(value) < 8:
             raise ValueError("La clave es demasiado corta.")
-        return value
-
-    @field_validator("cuerpo_extra")
-    @classmethod
-    def _body(cls, value: dict | None) -> dict | None:
-        if not value:
-            return None
-        if RESERVED_BODY_KEYS & value.keys():
-            raise ValueError("El cuerpo extra no puede cambiar " + ", ".join(sorted(RESERVED_BODY_KEYS)) + ".")
-        if len(json.dumps(value)) > EXTRA_BODY_MAX_BYTES:
-            raise ValueError("El cuerpo extra es demasiado grande.")
         return value
 
 
