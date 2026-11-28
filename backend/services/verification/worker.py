@@ -75,12 +75,17 @@ def enqueue_new_analysis(
     repository: QueueRepository,
     settings: VerificationSettings | None,
     analysis_id: UUID,
+    llm_config=None,
 ) -> bool:
     """Encola el análisis recién guardado. Nunca lanza: si falla, el análisis sigue válido.
 
     Lo que no se encole aquí lo recoge el barrido del trabajador (VERIFICATION_DESDE).
     """
-    if settings is None or not settings.enabled:
+    if settings is None:
+        return False
+    # El interruptor del panel, si existe, manda sobre VERIFICATION_ENABLED.
+    enabled = llm_config.verification_enabled(settings.enabled) if llm_config else settings.enabled
+    if not enabled:
         return False
     try:
         return repository.enqueue_verification(analysis_id)
@@ -98,6 +103,7 @@ class VerificationWorker:
         process: Callable[[UUID], VerificationOutcome],
         reservation_seconds: int = RESERVATION_SECONDS,
         waits: tuple[int, ...] = RETRY_WAITS,
+        enabled: Callable[[], bool] | None = None,
     ) -> None:
         self.repository = repository
         self.settings = settings
@@ -105,12 +111,18 @@ class VerificationWorker:
         self.reservation_seconds = reservation_seconds
         self.waits = waits
         self.paused = False
+        # Interruptor vigente (panel o .env); sin él, el valor del .env al arrancar.
+        self._enabled = enabled or (lambda: settings.enabled)
         # Si la reserva vence antes que el caso, otro intento lo tomaría mientras este sigue trabajando.
         if reservation_seconds < settings.case_seconds + RESERVATION_MARGIN_SECONDS:
             logger.warning(
                 "La reserva (%d s) es corta para un caso de hasta %d s: se recomienda al menos %d s",
                 reservation_seconds, settings.case_seconds, settings.case_seconds + RESERVATION_MARGIN_SECONDS,
             )
+
+    @property
+    def enabled(self) -> bool:
+        return self._enabled()
 
     def pause(self) -> None:
         self.paused = True
@@ -122,7 +134,7 @@ class VerificationWorker:
 
     def process_one(self) -> bool:
         """Atiende un caso. False si no había ninguno listo (o si está en pausa)."""
-        if self.paused:
+        if self.paused or not self.enabled:
             return False
         analysis_id = self.repository.claim_verification(
             self.settings.max_attempts, self.reservation_seconds
@@ -164,7 +176,7 @@ class VerificationWorker:
 
     def sweep(self) -> int:
         """Encola los análisis sin fila posteriores a VERIFICATION_DESDE (D9)."""
-        if self.settings.since is None:
+        if self.settings.since is None or not self.enabled:
             return 0
         count = self.repository.enqueue_pending_verifications(self.settings.since)
         if count:

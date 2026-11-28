@@ -26,6 +26,7 @@ from backend.core.config import (
     LlmSettings,
     SupabaseSettings,
     VerificationSettings,
+    llm_config_secret,
     web_origins,
 )
 from backend.repositories.supabase import SupabaseDataError, SupabaseRepository
@@ -35,6 +36,7 @@ from backend.services.identity import (
     InvalidSessionError,
     SupabaseAuthUnavailable,
 )
+from backend.services.llm_config import LlmConfigService
 from backend.services.llm_status import LlmProbe
 from backend.services.model_registry import ModelDeploymentManager
 from backend.services.training import TrainingManager
@@ -65,11 +67,20 @@ async def lifespan(app: FastAPI):
             BlockchainWorker(repository, app.state.blockchain_client).run()
         )
     # Estado del LLM para /salud y el panel (incremento 2); sin LLM_BASE_URL queda «no configurado».
-    try:
-        app.state.llm_probe = LlmProbe(LlmSettings.from_environment())
-    except ValueError:
-        logger.exception("La configuración del LLM no es válida")
-        app.state.llm_probe = LlmProbe(None)
+    # Con Supabase, el proveedor y los parámetros salen del panel (migración 016) y, si no hay,
+    # del .env; cada verificación y cada consulta de estado leen la configuración vigente.
+    llm_config = (
+        LlmConfigService(repository, llm_config_secret()) if repository and settings.secret_key else None
+    )
+    app.state.llm_config = llm_config
+    if llm_config is not None:
+        app.state.llm_probe = LlmProbe(lambda: llm_config.resolve().settings)
+    else:
+        try:
+            app.state.llm_probe = LlmProbe(LlmSettings.from_environment())
+        except ValueError:
+            logger.exception("La configuración del LLM no es válida")
+            app.state.llm_probe = LlmProbe(None)
     # Cola de verificación web (incremento 2): apagada salvo VERIFICATION_ENABLED=true.
     try:
         verification_settings = VerificationSettings.from_environment()
@@ -79,11 +90,18 @@ async def lifespan(app: FastAPI):
     app.state.verification_settings = verification_settings
     verification_task = None
     app.state.verification_worker = None
-    if verification_settings and verification_settings.enabled:
+    # El trabajador arranca si el .env lo enciende o si el panel ya guardó un interruptor; después,
+    # encender y apagar desde el panel no necesita reinicio.
+    panel_switch = llm_config is not None and llm_config.resolve().enabled is not None
+    if verification_settings and (verification_settings.enabled or panel_switch):
         if repository and settings.secret_key:
-            verifier = build_verifier(repository)
+            verifier = build_verifier(repository, llm_config)
             if verifier is not None:
-                worker = VerificationWorker(repository, verification_settings, process=verifier)
+                worker = VerificationWorker(
+                    repository, verification_settings, process=verifier,
+                    enabled=(lambda: llm_config.verification_enabled(verification_settings.enabled))
+                    if llm_config else None,
+                )
                 app.state.verification_worker = worker  # el panel (Fase 6) lo pausa y reanuda
                 verification_task = asyncio.create_task(worker.run())
         else:
