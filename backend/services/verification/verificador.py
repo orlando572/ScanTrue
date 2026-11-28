@@ -136,15 +136,19 @@ def _url_clave(url: str) -> str:
 
 
 def es_nota_original(r: Resultado, texto: str, url: str | None) -> bool:
-    """¿El resultado es la propia noticia? Misma URL, título en el inicio del texto o extracto casi igual."""
-    if url and _url_clave(url) == _url_clave(r.url):
-        return True
-    normal = _normal(texto)
+    """¿El resultado es la propia noticia?
+
+    Con URL de origen: la misma URL normalizada, o una del mismo dominio cuyo título aparece en el inicio
+    del texto. Sin URL: solo el título (≥15 caracteres normalizados) en los primeros ~300 caracteres.
+    Otra nota con texto parecido (por ejemplo del mismo comunicado oficial) no es la original.
+    """
+    if url:
+        if _url_clave(url) == _url_clave(r.url):
+            return True
+        if host_de(url) != host_de(r.url):
+            return False
     titulo = _normal(r.titulo)
-    if len(titulo) >= 15 and titulo in _normal(texto[:300]):
-        return True
-    palabras = {w for w in _normal(r.extracto).split() if len(w) >= 4}
-    return len(palabras) >= 8 and sum(w in set(normal.split()) for w in palabras) / len(palabras) >= 0.6
+    return len(titulo) >= 15 and titulo in _normal(texto[:300])
 
 
 def separar_original(

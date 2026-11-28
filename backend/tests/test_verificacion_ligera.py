@@ -161,13 +161,13 @@ class VerificadorTests(unittest.TestCase):
         v, pedidos = self.verificador([], tavily={"results": []})
         out = v(uuid4())
         self.assertEqual((out.conclusion, out.claims, out.sources, out.model), ("no_comprobada", [], [], None))
-        self.assertEqual(out.prompt_version, "ligera-v5")
+        self.assertEqual(out.prompt_version, "ligera-v6")
         self.assertEqual(pedidos, [])
 
     def test_json_valido_se_guarda(self):
         v, pedidos = self.verificador([VALIDO])
         out = v(uuid4())
-        self.assertEqual((out.conclusion, out.prompt_version, out.model), ("falsa", "ligera-v5", "groq/m"))
+        self.assertEqual((out.conclusion, out.prompt_version, out.model), ("falsa", "ligera-v6", "groq/m"))
         self.assertEqual(out.claims, [])
         self.assertEqual(out.summary, VALIDO["explicacion"])
         self.assertEqual(out.sources, [
@@ -295,6 +295,17 @@ class SitiosTests(unittest.TestCase):
         payload = tavily(*[("L%d" % i, u, "c") for i, u in enumerate(listados)], ("Nota", notas[0], "c"))
         self.assertEqual([r.titulo for r in buscador_con(payload).buscar("q")], ["Nota"])
 
+    def test_paginas_de_tema_se_descartan_y_las_notas_reales_pasan(self):
+        for url in ("https://rpp.pe/noticias/fap", "https://elcomercio.pe/noticias/helicoptero", "https://elcomercio.pe/noticias/helicoptero/",
+                    "https://rpp.pe/tema/vraem", "https://rpp.pe/temas/vraem", "https://gestion.pe/etiqueta/fap"):
+            self.assertTrue(es_listado(url), url)
+        for url in ("https://rpp.pe/peru/actualidad/vraem-accidente-de-helicoptero-de-la-fap-deja-8-militares-fallecidos-y-un-sobreviviente-noticia-1720210",
+                    "https://elperuano.pe/noticia/309871-ministerio-de-defensa-confirma-deceso-de-8-militares-en-accidente-de-aeronave-en-el-vraem",
+                    "https://www.gob.pe/institucion/indeci/noticias/1481875-indeci-atiende-emergencia",
+                    "https://elcomercio.pe/peru/vraem-accidente-de-helicoptero-de-la-fap-noticia/",
+                    "https://elcomercio.pe/peru/lluvias-en-piura-noticia"):
+            self.assertFalse(es_listado(url), url)
+
     def test_maximo_dos_por_sitio_en_orden_de_tavily_y_diez_en_total(self):
         filas = [(f"E{i}", f"https://elcomercio.pe/n/{i}", "c") for i in range(5)] + \
                 [(f"R{i}", f"https://www.rpp.pe/n/{i}", "c") for i in range(3)] + \
@@ -368,12 +379,27 @@ class NotaOriginalTests(unittest.TestCase):
         self.assertFalse(ver.es_nota_original(r, "texto", "https://rpp.pe/politica/nota-2"))
         self.assertFalse(ver.es_nota_original(r, "texto", None))
 
-    def test_por_titulo_en_el_inicio_o_extracto_casi_igual(self):
+    def test_sin_url_solo_la_regla_del_titulo(self):
         self.assertTrue(ver.es_nota_original(self.res("Sol estable según el BCR en noviembre", "https://rpp.pe/z"), TEXTO_ORIGINAL, None))
         self.assertFalse(ver.es_nota_original(self.res("Sol estable", "https://rpp.pe/z"), TEXTO_ORIGINAL, None))  # título muy corto
         extracto = "El Banco Central de Reserva informó que la cotización del sol se mantendrá estable durante las próximas semanas"
-        self.assertTrue(ver.es_nota_original(self.res("Distinto", "https://rpp.pe/z", extracto), TEXTO_ORIGINAL, None))
-        self.assertFalse(ver.es_nota_original(self.res("Distinto", "https://rpp.pe/z", "El BCR dijo que no habrá alza del sol"), TEXTO_ORIGINAL, None))
+        self.assertFalse(ver.es_nota_original(self.res("Distinto", "https://rpp.pe/z", extracto), TEXTO_ORIGINAL, None))  # sin regla del extracto
+
+    def test_con_url_solo_misma_url_o_mismo_dominio_con_el_titulo(self):
+        url = "https://rpp.pe/peru/actualidad/vraem-accidente-de-helicoptero-de-la-fap-deja-8-militares-fallecidos-y-un-sobreviviente-noticia-1720210"
+        titulo = "Vraem: accidente de helicóptero de la FAP deja 8 militares fallecidos"
+        texto = f"{titulo} y un sobreviviente. El Ministerio de Defensa confirmó el deceso de 8 militares en el accidente de la aeronave."
+        propia = Resultado(1, "Otro título", url + "/?ref=x", "rpp.pe", None, "c")
+        self.assertTrue(ver.es_nota_original(propia, texto, url))
+        mismo_dominio = Resultado(1, titulo, "https://www.rpp.pe/otra/ruta-noticia-9", "rpp.pe", None, "c")
+        self.assertTrue(ver.es_nota_original(mismo_dominio, texto, url))
+        # Otro medio con el mismo comunicado: no es la original, aunque el título y el texto se parezcan.
+        elperuano = Resultado(1, "Ministerio de Defensa confirma deceso de 8 militares en accidente de aeronave en el Vraem",
+                              "https://elperuano.pe/noticia/309871-ministerio-de-defensa-confirma-deceso-de-8-militares-en-accidente-de-aeronave-en-el-vraem",
+                              "elperuano.pe", None, "El Ministerio de Defensa confirmó el deceso de 8 militares en el accidente de la aeronave.")
+        self.assertFalse(ver.es_nota_original(elperuano, texto, url))
+        con_su_titulo = Resultado(1, "Ministerio de Defensa confirma deceso de 8 militares", "https://elperuano.pe/noticia/1", "elperuano.pe", None, "c")
+        self.assertFalse(ver.es_nota_original(con_su_titulo, "Ministerio de Defensa confirma deceso de 8 militares. Texto.", url))
 
     def test_la_original_no_va_al_llm_y_se_guarda_aparte(self):
         payload = tavily(("Nota propia", "https://rpp.pe/politica/nota-1", "c"), ("BCR aclara", "https://andina.pe/b", "El BCR dijo que no habrá alza."))
@@ -597,20 +623,20 @@ class CopiaPorVersionTests(unittest.TestCase):
         from backend.repositories.supabase import SupabaseDataError
         ident = uuid4()
         repo = self.repo(lambda: True)
-        self.assertTrue(repo.copy_verification(ident, "ligera-v5"))
-        self.assertEqual(repo.calls[0], ("POST", "rpc/copiar_verificacion_web", {"p_analisis_id": str(ident), "p_version": "ligera-v5"}))
+        self.assertTrue(repo.copy_verification(ident, "ligera-v6"))
+        self.assertEqual(repo.calls[0], ("POST", "rpc/copiar_verificacion_web", {"p_analisis_id": str(ident), "p_version": "ligera-v6"}))
 
         def sin_migracion():
             raise SupabaseDataError(404)
 
         with self.assertLogs("backend.repositories.supabase", "WARNING"):
-            self.assertFalse(self.repo(sin_migracion).copy_verification(ident, "ligera-v5"))
+            self.assertFalse(self.repo(sin_migracion).copy_verification(ident, "ligera-v6"))
 
         def caido():
             raise SupabaseDataError(500)
 
         with self.assertRaises(SupabaseDataError):
-            self.repo(caido).copy_verification(ident, "ligera-v5")
+            self.repo(caido).copy_verification(ident, "ligera-v6")
 
     def test_el_trabajador_copia_con_la_version_actual(self):
         vistas = []
@@ -625,7 +651,7 @@ class CopiaPorVersionTests(unittest.TestCase):
                 return True
 
         VerificationWorker(Cola(), VerificationSettings(True, 3, None), process=None).process_one()
-        self.assertEqual(vistas, ["ligera-v5"])
+        self.assertEqual(vistas, ["ligera-v6"])
 
     def test_migracion_013_cambia_la_firma_y_filtra_por_version(self):
         from pathlib import Path
@@ -670,7 +696,7 @@ class CacheTests(unittest.TestCase):
                 return True
 
         VerificationWorker(Cola(), VerificationSettings(True, 3, None), process=v).process_one()
-        self.assertEqual((guardado["conclusion"], guardado["model"], guardado["prompt_version"]), ("falsa", "groq/m", "ligera-v5"))
+        self.assertEqual((guardado["conclusion"], guardado["model"], guardado["prompt_version"]), ("falsa", "groq/m", "ligera-v6"))
         self.assertEqual(guardado["claims"], [])
 
 
