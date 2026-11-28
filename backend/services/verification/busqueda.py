@@ -121,6 +121,12 @@ def normalizar_fecha(valor) -> str | None:
         return None
 
 
+def _titulo_clave(titulo: str) -> str:
+    """Título para comparar duplicados: sin sufijos tras « | » (sección y medio), en minúsculas."""
+    principal = titulo.split(" | ")[0].strip()
+    return re.sub(r"\s+", " ", (principal if len(principal) >= 10 else titulo).lower())
+
+
 class BusquedaError(RuntimeError):
     code = "busqueda_no_disponible"
 
@@ -205,7 +211,7 @@ class Buscador:
         previos = self.factcheck.buscar(armar_consulta_corta(consulta)) if self.factcheck else []
         unidos, urls, titulos = [], set(), set()
         for r in [*previos, *self._tavily(consulta)]:
-            clave = (r.dominio, r.titulo.lower())
+            clave = (r.dominio, _titulo_clave(r.titulo))
             if r.url in urls or clave in titulos:
                 continue
             urls.add(r.url)
@@ -244,7 +250,7 @@ class Buscador:
                 continue
             vistas.add(url)
             titulo = _recortar(re.sub(r"\s+", " ", str(fila.get("title") or "")).strip(), 200) or _dominio(url)
-            clave = (_dominio(url), titulo.lower())
+            clave = (_dominio(url), _titulo_clave(titulo))
             if clave in titulos:  # mismo medio y mismo título con otra URL
                 continue
             titulos.add(clave)

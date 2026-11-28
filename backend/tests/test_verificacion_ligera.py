@@ -144,6 +144,15 @@ class BuscadorTests(unittest.TestCase):
         res = buscador_con(payload).buscar("q")
         self.assertEqual([(r.n, r.url) for r in res], [(1, "https://rpp.pe/a"), (2, "https://andina.pe/c")])
 
+    def test_duplicados_ignoran_los_sufijos_de_seccion_y_medio(self):
+        base = "¿Dónde ver al papa León XIV EN VIVO? Canales de TV y plataformas para seguir su visita al Perú"
+        payload = tavily((f"{base} | MIX | GESTIÓN", "https://gestion.pe/mix/papa-1", "c"),
+                         (f"{base} | nnda nnrt | MIX | GESTIÓN", "https://gestion.pe/mix/papa-2", "c"),
+                         (f"{base} | MIX | GESTIÓN", "https://rpp.pe/papa", "c"))
+        res = buscador_con(payload).buscar("q")
+        self.assertEqual([(r.dominio, r.url) for r in res], [("gestion.pe", "https://gestion.pe/mix/papa-1"), ("rpp.pe", "https://rpp.pe/papa")])
+        self.assertTrue(res[0].titulo.endswith("| MIX | GESTIÓN"))  # el título guardado no se altera
+
     def test_errores(self):
         with self.assertRaises(BusquedaError) as e:
             buscador_con({}, status=401).buscar("x")
@@ -161,13 +170,13 @@ class VerificadorTests(unittest.TestCase):
         v, pedidos = self.verificador([], tavily={"results": []})
         out = v(uuid4())
         self.assertEqual((out.conclusion, out.claims, out.sources, out.model), ("no_comprobada", [], [], None))
-        self.assertEqual(out.prompt_version, "ligera-v6")
+        self.assertEqual(out.prompt_version, "ligera-v7")
         self.assertEqual(pedidos, [])
 
     def test_json_valido_se_guarda(self):
         v, pedidos = self.verificador([VALIDO])
         out = v(uuid4())
-        self.assertEqual((out.conclusion, out.prompt_version, out.model), ("falsa", "ligera-v6", "groq/m"))
+        self.assertEqual((out.conclusion, out.prompt_version, out.model), ("falsa", "ligera-v7", "groq/m"))
         self.assertEqual(out.claims, [])
         self.assertEqual(out.summary, VALIDO["explicacion"])
         self.assertEqual(out.sources, [
@@ -623,20 +632,20 @@ class CopiaPorVersionTests(unittest.TestCase):
         from backend.repositories.supabase import SupabaseDataError
         ident = uuid4()
         repo = self.repo(lambda: True)
-        self.assertTrue(repo.copy_verification(ident, "ligera-v6"))
-        self.assertEqual(repo.calls[0], ("POST", "rpc/copiar_verificacion_web", {"p_analisis_id": str(ident), "p_version": "ligera-v6"}))
+        self.assertTrue(repo.copy_verification(ident, "ligera-v7"))
+        self.assertEqual(repo.calls[0], ("POST", "rpc/copiar_verificacion_web", {"p_analisis_id": str(ident), "p_version": "ligera-v7"}))
 
         def sin_migracion():
             raise SupabaseDataError(404)
 
         with self.assertLogs("backend.repositories.supabase", "WARNING"):
-            self.assertFalse(self.repo(sin_migracion).copy_verification(ident, "ligera-v6"))
+            self.assertFalse(self.repo(sin_migracion).copy_verification(ident, "ligera-v7"))
 
         def caido():
             raise SupabaseDataError(500)
 
         with self.assertRaises(SupabaseDataError):
-            self.repo(caido).copy_verification(ident, "ligera-v6")
+            self.repo(caido).copy_verification(ident, "ligera-v7")
 
     def test_el_trabajador_copia_con_la_version_actual(self):
         vistas = []
@@ -651,7 +660,7 @@ class CopiaPorVersionTests(unittest.TestCase):
                 return True
 
         VerificationWorker(Cola(), VerificationSettings(True, 3, None), process=None).process_one()
-        self.assertEqual(vistas, ["ligera-v6"])
+        self.assertEqual(vistas, ["ligera-v7"])
 
     def test_migracion_013_cambia_la_firma_y_filtra_por_version(self):
         from pathlib import Path
@@ -696,7 +705,7 @@ class CacheTests(unittest.TestCase):
                 return True
 
         VerificationWorker(Cola(), VerificationSettings(True, 3, None), process=v).process_one()
-        self.assertEqual((guardado["conclusion"], guardado["model"], guardado["prompt_version"]), ("falsa", "groq/m", "ligera-v6"))
+        self.assertEqual((guardado["conclusion"], guardado["model"], guardado["prompt_version"]), ("falsa", "groq/m", "ligera-v7"))
         self.assertEqual(guardado["claims"], [])
 
 

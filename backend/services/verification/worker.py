@@ -31,7 +31,7 @@ RETRY_WAITS = (60, 300, 900)
 SWEEP_EVERY_SECONDS = 60
 
 # Versión del prompt de la verificación: solo se copian resultados hechos con esta versión.
-PROMPT_VERSION = "ligera-v6"
+PROMPT_VERSION = "ligera-v7"
 PLACEHOLDER_MODEL = "prueba-fase-2"
 
 
