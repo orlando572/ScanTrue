@@ -1,4 +1,5 @@
 import { presentResult } from '../result-presentation.js';
+import AgreementVote from '../components/AgreementVote.jsx';
 import ResultGaugePanel from '../components/ResultGaugePanel.jsx';
 import ResultInsights from '../components/ResultInsights.jsx';
 import ScreenHeader, { ChevronIcon } from '../components/ScreenHeader.jsx';
@@ -17,6 +18,8 @@ export default function ResultScreen({ result, url, text, onBack, onBreakdown, o
         <span>Ver desglose por modelo</span>
         <ChevronIcon />
       </button>}
+
+      <AgreementVote analysisId={result?.id} />
     </div>
 
     <div className="mt-auto pt-8">

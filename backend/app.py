@@ -16,6 +16,7 @@ from backend.api.blockchain_routes import router as blockchain_router
 from backend.api.identity_routes import router as identity_router
 from backend.api.metrics_routes import router as metrics_router
 from backend.api.public_routes import router as public_router
+from backend.api.vote_routes import router as vote_router
 from backend.api.routes import router as analysis_router
 from backend.blockchain.client import RegistryClient
 from backend.blockchain.worker import BlockchainWorker
@@ -126,6 +127,7 @@ app.include_router(history_router)
 app.include_router(metrics_router)
 app.include_router(blockchain_router)
 app.include_router(public_router)
+app.include_router(vote_router)
 app.include_router(admin_router)
 # La web (web/) llama a la API desde el navegador; la extensión usa sus permisos de host.
 app.add_middleware(

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import AgreementVote from './AgreementVote.jsx';
 import { CriterionIcon, Dial, Spectrum, StatusTags } from './Analysis.jsx';
 import { ModelPanel } from '../pages/ResultDetail.jsx';
 import { Loader } from './ui.jsx';
@@ -110,6 +111,9 @@ export default function AnalyzeBox({ health, onDone }) {
               <span style={{ '--tone': CRITERIA.bilstm.color }}><i className="led" />BiLSTM ▲</span>
               <span className={`tone-${view.tone}`}><i className="led" />Resultado final ◆</span>
             </div>
+            <p className="muted" style={{ margin: '16px 0 0', fontSize: 13 }}>
+              Es una estimación a partir de la forma en que está escrito el texto. No comprueba si los hechos son ciertos.
+            </p>
           </section>
 
           <section className="panel panel--accent">
@@ -136,9 +140,7 @@ export default function AnalyzeBox({ health, onDone }) {
               <Link className="btn" to={`/resultados/${state.id}`}>Ver detalle</Link>
               <button type="button" className="btn btn--ghost" onClick={again}>Analizar otro texto</button>
             </div>
-            <p className="muted" style={{ margin: '16px 0 0', fontSize: 13 }}>
-              Es una estimación a partir de la forma en que está escrito el texto. No comprueba si los hechos son ciertos.
-            </p>
+            <AgreementVote analysisId={state.id} />
           </section>
         </div>
       )}
