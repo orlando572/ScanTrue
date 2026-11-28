@@ -2,7 +2,7 @@
 
 Sigue el diseño del trabajador de blockchain: reclama un caso con `for update skip locked`,
 lo procesa y guarda el resultado; si falla, lo devuelve a la cola con espera creciente o lo deja
-`fallida` con su causa (D11). `process` es la verificación real (`case.CaseVerifier`); el resultado
+`fallida` con su causa (D11). `process` es la verificación real (`verificador.Verificador`); el resultado
 fijo `placeholder_process` de la Fase 2 solo sirve para probar la cola.
 
 Se puede **pausar** sin perder la cola (docs/llm/PLAN_INCREMENTO_2.md, 4.7): en pausa no reclama
@@ -30,6 +30,8 @@ RESERVATION_MARGIN_SECONDS = 150
 RETRY_WAITS = (60, 300, 900)
 SWEEP_EVERY_SECONDS = 60
 
+# Versión del prompt de la verificación: solo se copian resultados hechos con esta versión.
+PROMPT_VERSION = "ligera-v7"
 PLACEHOLDER_MODEL = "prueba-fase-2"
 
 
@@ -47,7 +49,7 @@ class QueueRepository(Protocol):
     def enqueue_verification(self, analysis_id: UUID) -> bool: ...
     def enqueue_pending_verifications(self, since, limit: int = 100) -> int: ...
     def claim_verification(self, max_attempts: int, reservation_seconds: int) -> UUID | None: ...
-    def copy_verification(self, analysis_id: UUID) -> bool: ...
+    def copy_verification(self, analysis_id: UUID, prompt_version: str) -> bool: ...
     def complete_verification(
         self, analysis_id: UUID, *, conclusion: str, summary: str | None, claims: list,
         sources: list, model: str | None, prompt_version: str | None,
@@ -60,7 +62,7 @@ class QueueRepository(Protocol):
 def placeholder_process(analysis_id: UUID) -> VerificationOutcome:
     """Resultado fijo de la Fase 2: deja claro que no es una verificación real."""
     return VerificationOutcome(
-        conclusion="evidencia_insuficiente",
+        conclusion="no_comprobada",
         summary="Resultado de prueba de la cola (Fase 2): no es una verificación real.",
         claims=[],
         sources=[],
@@ -129,7 +131,7 @@ class VerificationWorker:
             return False
         try:
             # Paso 0: si el mismo texto ya tiene una verificación vigente, se reutiliza.
-            if self.repository.copy_verification(analysis_id):
+            if self.repository.copy_verification(analysis_id, PROMPT_VERSION):
                 return True
             outcome = self.process(analysis_id)
             saved = self.repository.complete_verification(

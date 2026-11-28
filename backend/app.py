@@ -37,7 +37,7 @@ from backend.services.identity import (
 from backend.services.llm_status import LlmProbe
 from backend.services.model_registry import ModelDeploymentManager
 from backend.services.training import TrainingManager
-from backend.services.verification.case import build_case_verifier
+from backend.services.verification.verificador import build_verifier
 from backend.services.verification.worker import VerificationWorker
 
 logger = logging.getLogger(__name__)
@@ -80,7 +80,7 @@ async def lifespan(app: FastAPI):
     app.state.verification_worker = None
     if verification_settings and verification_settings.enabled:
         if repository and settings.secret_key:
-            verifier = build_case_verifier(repository, verification_settings)
+            verifier = build_verifier(repository)
             if verifier is not None:
                 worker = VerificationWorker(repository, verification_settings, process=verifier)
                 app.state.verification_worker = worker  # el panel (Fase 6) lo pausa y reanuda

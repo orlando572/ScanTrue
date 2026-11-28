@@ -15,21 +15,28 @@ export const AGREEMENTS = [
   { value: 'no_disponible', label: 'Un solo modelo' },
 ];
 
-// Tercer criterio (incremento 2): «sin verificar» es un análisis sin fila en la cola; los demás
-// son las cuatro conclusiones.
+// Tercer criterio: «sin verificar» es un análisis sin fila en la cola; los demás son las cuatro
+// conclusiones. Los valores viejos (de enlaces guardados) se traducen a los nuevos al leer la URL.
 export const VERIFICATIONS = [
   { value: 'sin_verificar', label: 'Sin verificar' },
-  { value: 'respaldada', label: 'Respaldada' },
-  { value: 'contradicha', label: 'Contradicha' },
-  { value: 'fuera_de_contexto', label: 'Fuera de contexto' },
-  { value: 'evidencia_insuficiente', label: 'Evidencia insuficiente' },
+  { value: 'verdadera', label: 'Verdadera' },
+  { value: 'falsa', label: 'Falsa' },
+  { value: 'enganosa', label: 'Engañosa' },
+  { value: 'no_comprobada', label: 'No se pudo comprobar' },
 ];
+
+const LEGACY_VERIFICATIONS = {
+  respaldada: 'verdadera',
+  contradicha: 'falsa',
+  fuera_de_contexto: 'enganosa',
+  evidencia_insuficiente: 'no_comprobada',
+};
 
 // El panel también filtra por el estado de la cola de los casos que aún no tienen conclusión.
 export const ADMIN_VERIFICATIONS = [
   ...VERIFICATIONS,
   { value: 'pendiente', label: 'En cola' },
-  { value: 'en_proceso', label: 'Verificando' },
+  { value: 'en_proceso', label: 'Comprobando' },
   { value: 'fallida', label: 'Fallida' },
 ];
 
@@ -65,13 +72,13 @@ const PUBLIC_FIELDS = {
   desde: { read: (value) => (DATE.test(value) ? value : '') },
   hasta: { read: (value) => (DATE.test(value) ? value : '') },
   dominio: { read: (value) => value.trim().toLowerCase().slice(0, 253) },
-  verificacion: { allowed: values(VERIFICATIONS) },
+  verificacion: { allowed: values(VERIFICATIONS), legacy: LEGACY_VERIFICATIONS },
   orden: { allowed: values(PUBLIC_ORDERS), fallback: 'recientes' },
 };
 
 const ADMIN_FIELDS = {
   ...PUBLIC_FIELDS,
-  verificacion: { allowed: values(ADMIN_VERIFICATIONS) },
+  verificacion: { allowed: values(ADMIN_VERIFICATIONS), legacy: LEGACY_VERIFICATIONS },
   revision: { allowed: values(REVIEW_STATES) },
   visibilidad: { allowed: values(VISIBILITIES) },
   orden: { allowed: values(ADMIN_ORDERS), fallback: 'prioridad' },
@@ -84,7 +91,8 @@ const fieldsOf = (scope) => Object.entries(scope === 'admin' ? ADMIN_FIELDS : PU
 export function readFilters(searchParams, scope = 'public') {
   const filters = {};
   fieldsOf(scope).forEach(([key, rule]) => {
-    const raw = searchParams.get(key) ?? '';
+    const param = searchParams.get(key) ?? '';
+    const raw = rule.legacy?.[param] ?? param;
     const value = rule.allowed ? (rule.allowed.includes(raw) ? raw : '') : rule.read(raw);
     filters[key] = value || rule.fallback || '';
   });

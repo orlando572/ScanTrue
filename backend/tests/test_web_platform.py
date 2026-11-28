@@ -98,9 +98,24 @@ class FilterTests(unittest.TestCase):
             orden="prioridad", oculto=False))
         self.assertIn(("dominio", "eq.-"), params)
         self.assertIn(("revisiones", "is.null"), params)
-        self.assertIn(("verificaciones_web.conclusion", "eq.contradicha"), params)
+        self.assertIn(("verificaciones_web.conclusion", "in.(falsa,contradicha)"), params)
         self.assertIn(("oculto", "is.false"), params)
         self.assertEqual(params[-1], ("order", "discrepa.desc,fecha.desc,id.desc"))
+
+    def test_filtro_de_verificacion_incluye_los_valores_antiguos(self):
+        esperado = {
+            "verdadera": "in.(verdadera,respaldada)", "respaldada": "in.(verdadera,respaldada)",
+            "falsa": "in.(falsa,contradicha)", "contradicha": "in.(falsa,contradicha)",
+            "enganosa": "in.(enganosa,fuera_de_contexto)", "fuera_de_contexto": "in.(enganosa,fuera_de_contexto)",
+            "no_comprobada": "in.(no_comprobada,evidencia_insuficiente)",
+            "evidencia_insuficiente": "in.(no_comprobada,evidencia_insuficiente)",
+        }
+        for valor, filtro in esperado.items():
+            params = filter_params(AnalysisFilters(verificacion=valor))
+            self.assertIn(("verificaciones_web.conclusion", filtro), params, valor)
+        self.assertIn(("verificaciones_web", "is.null"), filter_params(AnalysisFilters(verificacion="sin_verificar")))
+        self.assertIn(("verificaciones_web.estado", "eq.fallida"), filter_params(AnalysisFilters(verificacion="fallida")))
+        self.assertIn("verificaciones_web!inner(", web_select(AnalysisFilters(verificacion="falsa")))
 
     def test_un_filtro_sobre_tabla_hija_exige_la_fila(self):
         self.assertIn("verificaciones_web(", web_select())

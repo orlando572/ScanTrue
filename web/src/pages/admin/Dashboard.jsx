@@ -68,7 +68,7 @@ function QueuePanel() {
   return (
     <section className="panel" aria-labelledby="queue-title">
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
-        <h2 id="queue-title" className="h-panel" style={{ margin: 0 }}>Verificación web</h2>
+        <h2 id="queue-title" className="h-panel" style={{ margin: 0 }}>Comprobación con fuentes</h2>
         {view && (
           <span className="chips">
             <span className={`tag ${WORKER_TAGS[view.worker.state]}`}>Trabajador: {view.worker.label}</span>
@@ -82,7 +82,7 @@ function QueuePanel() {
         <>
           <div className="tiles">
             <Tile label="En cola" value={data.pendientes} note="Esperando su turno" color="var(--color-acid)" />
-            <Tile label="Verificando" value={data.en_proceso} note="Reservados por el trabajador" color="var(--color-violet)" />
+            <Tile label="Comprobando" value={data.en_proceso} note="Reservados por el trabajador" color="var(--color-violet)" />
             <Tile label="Fallidas" value={data.fallidas} note="Sin intentos restantes" color={data.fallidas > 0 ? 'var(--color-false)' : undefined} />
             <Tile label="Completadas" value={data.completadas} note={`Duración media · ${view.average}`} color="var(--color-real)" />
           </div>

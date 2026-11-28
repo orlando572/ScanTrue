@@ -1,36 +1,32 @@
-"""Cliente del servidor LLM (llama-server) con API tipo OpenAI y salida JSON forzada.
+"""Cliente del LLM (API tipo OpenAI chat completions) que devuelve un diccionario JSON.
 
-Distingue dos tipos de falla, porque el trabajador de verificación las trata distinto:
+Dos tipos de falla, porque el trabajador de verificación las trata distinto:
 
-- `LlmUnavailable`: el servidor no entregó una respuesta (no conecta, se agotó el tiempo,
-  clave rechazada, error HTTP). Se pueden reintentar más tarde.
-- `LlmInvalidResponse`: el servidor respondió, pero no con un JSON que cumpla el esquema
-  (vacío, cortado por `max_tokens`, o con campos que no corresponden).
+- `LlmUnavailable`: no hubo respuesta (no conecta, tiempo agotado, clave rechazada, error HTTP).
+- `LlmInvalidResponse`: respondió, pero no con un objeto JSON utilizable.
 
-Cada excepción trae `code`, con los valores que la tabla `verificaciones_web` guarda en
-`ultimo_error`: `llm_no_disponible`, `tiempo_agotado`, `no_autorizado` o `salida_invalida`.
-Nunca se registra el texto enviado ni el recibido, ni la clave de API.
+Cada excepción trae `code`, el que guarda `verificaciones_web.ultimo_error`: `llm_no_disponible`,
+`tiempo_agotado`, `no_autorizado` o `salida_invalida`. Nunca se registra el texto ni la clave.
 """
 
 import json
 import logging
+import re
 import time
 from collections.abc import Callable
-from typing import TypeVar
 
 import httpx
-from pydantic import BaseModel, ValidationError
 
 from backend.core.config import LlmSettings
 
 logger = logging.getLogger(__name__)
 
-T = TypeVar("T", bound=BaseModel)
-
-# Estados que suelen ser pasajeros (el servidor aún carga el modelo o está saturado).
+# 429 y 5xx suelen ser pasajeros (saturación, límite de uso).
 RETRYABLE_STATUS = frozenset({408, 425, 429, 500, 502, 503, 504})
 DEFAULT_RETRIES = 2
 CONNECT_TIMEOUT = 5.0
+MAX_WAIT = 30.0
+FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 
 
 class LlmError(RuntimeError):
@@ -47,9 +43,25 @@ class LlmUnavailable(LlmError):
 
 
 class LlmInvalidResponse(LlmError):
-    """El servidor respondió, pero no con un JSON válido para el esquema."""
+    """El servidor respondió, pero no con un JSON válido."""
 
     code = "salida_invalida"
+
+
+def parse_json_object(content) -> dict:
+    """El primer objeto `{...}` del texto (quita ```json ... ``` y texto alrededor)."""
+    if not isinstance(content, str) or not content.strip():
+        raise LlmInvalidResponse("La respuesta del LLM llegó vacía.")
+    text = FENCE.sub("", content.strip())
+    start = text.find("{")
+    if start >= 0:
+        try:
+            value, _ = json.JSONDecoder().raw_decode(text[start:])
+        except ValueError:
+            value = None
+        if isinstance(value, dict):
+            return value
+    raise LlmInvalidResponse("La respuesta del LLM no contiene un objeto JSON.")
 
 
 class LlmClient:
@@ -66,99 +78,81 @@ class LlmClient:
         self.settings = settings
         self.retries = max(0, retries)
         self._sleep = sleep
+        self._json_mode = True  # se apaga si el proveedor rechaza response_format
         headers = {"Content-Type": "application/json; charset=utf-8"}
         if settings.api_key:
             headers["Authorization"] = f"Bearer {settings.api_key}"
         self._client = httpx.Client(
-            base_url=settings.base_url,
+            base_url=settings.base_url.rstrip("/") + "/",
             headers=headers,
-            # `timeout` es lo máximo que se espera por la respuesta del modelo.
             timeout=httpx.Timeout(settings.timeout, connect=min(CONNECT_TIMEOUT, settings.timeout)),
             transport=transport,
+            trust_env=False,
         )
 
     def close(self) -> None:
         self._client.close()
 
     def complete_json(
-        self,
-        messages: list[dict[str, str]],
-        model_type: type[T],
-        *,
-        max_tokens: int = 1024,
-        temperature: float = 0.0,
-    ) -> T:
-        """Pide una respuesta que cumpla `model_type` y la devuelve ya validada.
-
-        El esquema se envía al servidor como `response_format` para que genere solo JSON
-        válido; aun así se valida aquí, porque una respuesta cortada o vacía lo incumple.
-        """
+        self, system: str, user: str, *, max_tokens: int = 800, temperature: float = 0.0
+    ) -> dict:
         payload = {
             "model": self.settings.model,
-            "messages": messages,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "max_tokens": max_tokens,
             "temperature": temperature,
             "stream": False,
-            "response_format": {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": model_type.__name__,
-                    "strict": True,
-                    "schema": model_type.model_json_schema(),
-                },
-            },
+            **(self.settings.extra_body or {}),
         }
-        # Cuerpo en UTF-8 explícito: con otra codificación el servidor responde 400.
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        return self._parse(self._post(body), model_type)
+        if self._json_mode:
+            response = self._post({**payload, "response_format": {"type": "json_object"}}, tolerate_400=True)
+            if response is None:
+                logger.info("El proveedor no admite response_format; se reintenta sin él")
+                self._json_mode = False
+        if not self._json_mode:
+            response = self._post(payload)
+        try:
+            choice = response.json()["choices"][0]
+            content = choice["message"]["content"]
+        except (ValueError, KeyError, IndexError, TypeError):
+            raise LlmInvalidResponse("La respuesta del servidor no tiene el formato esperado.") from None
+        return parse_json_object(content)
 
-    def _post(self, body: bytes) -> httpx.Response:
+    def _post(self, payload: dict, *, tolerate_400: bool = False) -> httpx.Response | None:
+        # Cuerpo en UTF-8 explícito: con otra codificación algunos servidores responden 400.
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         error: LlmUnavailable | None = None
+        timeouts = 0
         for attempt in range(self.retries + 1):
+            wait = min(0.5 * 2**attempt, 5.0)
             try:
                 response = self._client.post("chat/completions", content=body)
             except httpx.TimeoutException:
-                # No se reintenta: repetir una espera tan larga solo retrasa el siguiente caso.
-                raise LlmUnavailable(
-                    f"El LLM no respondió en {self.settings.timeout:g} s.", "tiempo_agotado"
-                ) from None
+                # Se reintenta una sola vez: más reintentos solo retrasarían el siguiente caso
+                # (tope total: 2 esperas completas).
+                timeouts += 1
+                error = LlmUnavailable(f"El LLM no respondió en {self.settings.timeout:g} s.", "tiempo_agotado")
+                if timeouts > 1:
+                    raise error from None
             except httpx.TransportError as exc:
                 error = LlmUnavailable(f"No se pudo conectar con el LLM ({type(exc).__name__}).")
             else:
                 if response.is_success:
                     return response
-                if response.status_code in (401, 403):
-                    raise LlmUnavailable(
-                        "El servidor LLM rechazó la clave de API.", "no_autorizado"
-                    )
-                error = LlmUnavailable(f"El LLM respondió HTTP {response.status_code}.")
-                if response.status_code not in RETRYABLE_STATUS:
+                status = response.status_code
+                if status in (401, 403):
+                    raise LlmUnavailable("El proveedor LLM rechazó la clave de API.", "no_autorizado")
+                if status == 400 and tolerate_400:
+                    return None
+                error = LlmUnavailable(f"El LLM respondió HTTP {status}.")
+                if status not in RETRYABLE_STATUS:
                     raise error
+                try:
+                    wait = min(float(response.headers["Retry-After"]), MAX_WAIT)
+                except (KeyError, ValueError):
+                    pass
             if attempt < self.retries:
                 logger.warning("LLM no disponible (%s); reintento %d", error.code, attempt + 1)
-                self._sleep(min(0.5 * 2**attempt, 5.0))
+                self._sleep(wait)
         assert error is not None
         raise error
-
-    @staticmethod
-    def _parse(response: httpx.Response, model_type: type[T]) -> T:
-        try:
-            data = response.json()
-            choice = data["choices"][0]
-            content = choice["message"]["content"]
-            finish = choice.get("finish_reason")
-        except (ValueError, KeyError, IndexError, TypeError):
-            raise LlmInvalidResponse("La respuesta del servidor no tiene el formato esperado.") from None
-        if finish == "length":
-            raise LlmInvalidResponse("La respuesta se cortó por el límite de tokens.")
-        if not isinstance(content, str) or not content.strip():
-            raise LlmInvalidResponse("La respuesta del LLM llegó vacía.")
-        try:
-            return model_type.model_validate_json(content)
-        except ValidationError as exc:
-            # Solo ubicación y tipo del error: el contenido nunca va a los registros.
-            detail = "; ".join(
-                f"{'.'.join(str(part) for part in item['loc']) or '(raíz)'}: {item['type']}"
-                for item in exc.errors(include_input=False, include_url=False)[:5]
-            )
-            raise LlmInvalidResponse(f"La respuesta no cumple el esquema ({detail}).") from None
