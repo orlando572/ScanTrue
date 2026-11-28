@@ -122,15 +122,18 @@ class LlmClient:
         # Cuerpo en UTF-8 explícito: con otra codificación algunos servidores responden 400.
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         error: LlmUnavailable | None = None
+        timeouts = 0
         for attempt in range(self.retries + 1):
             wait = min(0.5 * 2**attempt, 5.0)
             try:
                 response = self._client.post("chat/completions", content=body)
             except httpx.TimeoutException:
-                # No se reintenta: repetir una espera tan larga solo retrasa el siguiente caso.
-                raise LlmUnavailable(
-                    f"El LLM no respondió en {self.settings.timeout:g} s.", "tiempo_agotado"
-                ) from None
+                # Se reintenta una sola vez: más reintentos solo retrasarían el siguiente caso
+                # (tope total: 2 esperas completas).
+                timeouts += 1
+                error = LlmUnavailable(f"El LLM no respondió en {self.settings.timeout:g} s.", "tiempo_agotado")
+                if timeouts > 1:
+                    raise error from None
             except httpx.TransportError as exc:
                 error = LlmUnavailable(f"No se pudo conectar con el LLM ({type(exc).__name__}).")
             else:

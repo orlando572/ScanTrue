@@ -73,9 +73,12 @@ def _recortar(texto: str, limite: int) -> str:
     return (texto[:limite].rsplit(" ", 1)[0] or texto[:limite]).rstrip(" ,;:") + "…"
 
 
+EXTRACTO_LLM_MAX = 300
+
+
 def armar_mensaje(texto: str, resultados: list[Resultado], hoy: str | None = None) -> str:
     lineas = [
-        f"[{r.n}] {r.tipo.capitalize()} · {r.dominio} — {r.fecha or 'sin fecha'} — {r.titulo} — {r.extracto}"
+        f"[{r.n}] {r.tipo.capitalize()} · {r.dominio} — {r.fecha or 'sin fecha'} — {r.titulo} — {r.extracto if r.origen == 'factcheck' else _recortar(r.extracto, EXTRACTO_LLM_MAX)}"
         for r in resultados
     ]
     return f"FECHA DE HOY: {hoy or date.today().isoformat()}\n\nNOTICIA:\n{_recortar(texto.strip(), NOTICIA_MAX)}\n\nRESULTADOS:\n" + "\n".join(lineas)

@@ -5,6 +5,7 @@ A Tavily solo salen la consulta y los dominios: nunca el usuario, la cuenta ni l
 
 import logging
 import re
+import unicodedata
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from dataclasses import dataclass, replace
@@ -54,20 +55,50 @@ def _recortar(texto: str, limite: int) -> str:
     return (corte or texto[:limite]).rstrip(" ,;:")
 
 
-def armar_consulta(texto: str) -> str:
-    """Las primeras frases de la noticia, sin ruido, hasta unos 250 caracteres (sin LLM)."""
+def _frases(texto: str) -> list[str]:
+    """Frases de la noticia ya limpias: sin ruido, URL, fechas, emojis ni ganchos."""
     lineas = [l for l in (texto or "").splitlines() if not (len(l.strip()) < 80 and LINEA_RUIDO.match(l))]
     limpio = EMOJI.sub(" ", FECHA.sub(" ", URL.sub(" ", " ".join(lineas))))
     limpio = re.sub(r"\s+", " ", limpio).strip()
     frases = [f.strip() for f in re.split(r"(?<=[.!?])\s+", limpio) if f.strip()]
     frases = [GANCHO_INICIO.sub("", f).strip() for f in frases if not GANCHO_FRASE.search(f)]
-    frases = [f for f in frases if len(f) > 1]
+    return [f for f in frases if len(f) > 1]
+
+
+def armar_consulta(texto: str) -> str:
+    """Las primeras frases de la noticia, sin ruido, hasta unos 250 caracteres (sin LLM)."""
     consulta = ""
-    for frase in frases:
+    for frase in _frases(texto):
         if consulta and len(consulta) + 1 + len(frase) > CONSULTA_MAX:
             break
         consulta = f"{consulta} {frase}".strip()
     return _recortar(consulta, CONSULTA_MAX)
+
+
+PALABRAS_VACIAS = frozenset(
+    "a al algo algun alguna algunas alguno algunos ante antes aqui asi aun aunque bajo cada casi como con contra cual "
+    "cuales cuando de del desde donde dos durante e el ella ellas ello ellos en entre era eran es esa esas ese eso esos "
+    "esta estaba estan estar este esto estos fue fueron ha habia han hasta hay la las le les lo los mas me mi mientras "
+    "muy ni no nos nuestro o otra otras otro otros para pero poco por porque que quien quienes se segun ser si sido "
+    "sin sobre solo su sus tambien tanto te tiene tienen todo todos tras tu un una unas uno unos y ya ayer hoy compartir comparte lee tambien "
+    "mañana informo informa informaron anuncio anuncia dijo dice indico segun senalo afirmo".split()
+)
+CONSULTA_CORTA_PALABRAS = 8
+
+
+def armar_consulta_corta(texto: str) -> str:
+    """Entre 6 y 8 palabras clave del comienzo de la noticia (sin LLM), para buscadores que exigen consultas cortas."""
+    inicio = " ".join(_frases(texto))[:300]
+    palabras, vistas = [], set()
+    for palabra in re.findall(r"[\wÁÉÍÓÚÜÑáéíóúüñ%]+", inicio):
+        clave = "".join(c for c in unicodedata.normalize("NFD", palabra.lower()) if not unicodedata.combining(c))
+        if clave in PALABRAS_VACIAS or clave in vistas or (len(clave) < 3 and not clave.isdigit()):
+            continue
+        vistas.add(clave)
+        palabras.append(palabra)
+        if len(palabras) == CONSULTA_CORTA_PALABRAS:
+            break
+    return " ".join(palabras)
 
 
 def normalizar_fecha(valor) -> str | None:
@@ -122,6 +153,8 @@ class FactCheck:
         )
 
     def buscar(self, consulta: str) -> list[Resultado]:
+        if not consulta:
+            return []
         try:
             response = self._client.get(FACTCHECK_URL, params={
                 "query": consulta, "languageCode": "es", "pageSize": 10,
@@ -145,7 +178,7 @@ class FactCheck:
                 if not url.startswith(("http://", "https://")) or not es_verificador_de_factcheck(url) or seccion_excluida(url):
                     continue
                 calificacion = re.sub(r"\s+", " ", str(review.get("textualRating") or "")).strip()
-                extracto = f"Afirmación: {_recortar(afirmacion, 250)} · Calificación del verificador: {calificacion or 'sin calificación'}"
+                extracto = f"Afirmación: {_recortar(afirmacion, 200)} · Calificación del verificador: {calificacion or 'sin calificación'}"
                 resultados.append(Resultado(
                     n=0, titulo=_recortar(re.sub(r"\s+", " ", str(review.get("title") or afirmacion)).strip(), 200) or _dominio(url),
                     url=url, dominio=_dominio(url), fecha=normalizar_fecha(review.get("reviewDate")),
@@ -167,7 +200,7 @@ class Buscador:
 
     def buscar(self, consulta: str) -> list[Resultado]:
         """Fact Check (si hay) y Tavily, sin repetidos por URL ni por (dominio, título), numerados 1..k."""
-        previos = self.factcheck.buscar(consulta) if self.factcheck else []
+        previos = self.factcheck.buscar(armar_consulta_corta(consulta)) if self.factcheck else []
         unidos, urls, titulos = [], set(), set()
         for r in [*previos, *self._tavily(consulta)]:
             clave = (r.dominio, r.titulo.lower())
