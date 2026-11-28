@@ -116,6 +116,7 @@ export function ResultCard({ view, to }) {
           <span>{view.date}</span>
           <Source view={view} />
           {view.words && <span>{view.words}</span>}
+          {view.consultations && <span className="tag tag--accent">{view.consultations}</span>}
         </div>
         <h3 className="h-panel card-text-label">Texto de la noticia</h3>
         <Fragments fragments={view.fragments} hidden={view.hiddenFragments} clamp />

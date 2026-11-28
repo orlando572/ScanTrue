@@ -11,7 +11,9 @@ from backend.api.dependencies import service_repository
 from backend.repositories.filters import MAX_QUERY_LENGTH, AnalysisFilters
 from backend.repositories.supabase import SupabaseRepository
 from backend.schemas.blockchain import VerificationResponse
-from backend.schemas.public import PublicAnalysisDetail, PublicAnalysisPage, PublicSummary
+from backend.schemas.public import (
+    PublicAnalysisDetail, PublicAnalysisPage, PublicRefutedPage, PublicSummary,
+)
 
 
 router = APIRouter(prefix="/publico")
@@ -42,6 +44,15 @@ def list_public_analysis(
         dominio=dominio, verificacion=verificacion, orden=orden,
     )
     return repository.list_public_analysis(filters, limit, offset)
+
+
+@router.get("/desmentidos", response_model=PublicRefutedPage)
+def list_refuted(
+    limite: int = Query(default=6, ge=1, le=20),
+    repository: SupabaseRepository = Depends(service_repository),
+) -> PublicRefutedPage:
+    """Noticias confirmadas como falsas por un administrador, las más consultadas primero."""
+    return repository.list_refuted(limite)
 
 
 @router.get("/resumen", response_model=PublicSummary)
