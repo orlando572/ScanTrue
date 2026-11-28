@@ -69,10 +69,11 @@ export function validateProvider(form, { keyAvailable = true } = {}) {
   };
 }
 
-export function paramsToForm(params) {
+// `effective`: el interruptor que de verdad rige, para no cambiarlo sin querer al guardar.
+export function paramsToForm(params, effective = true) {
   return {
     temperatura: String(params.temperatura), max_tokens: String(params.max_tokens),
-    timeout_segundos: String(params.timeout_segundos), verificacion_activa: params.verificacion_activa ?? true,
+    timeout_segundos: String(params.timeout_segundos), verificacion_activa: params.verificacion_activa ?? effective,
   };
 }
 

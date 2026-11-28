@@ -161,6 +161,19 @@ class ResolveTests(unittest.TestCase):
         self.assertTrue(svc.verification_enabled(True))
         self.assertFalse(svc.verification_enabled(False))
 
+    def test_sin_fila_los_parametros_son_los_efectivos(self):
+        env = LlmSettings("http://env.test/v1", "m", "k", 30.0, "groq")
+        svc, repo = service(env=env)
+        params = svc.get_params()
+        self.assertEqual((params["timeout_segundos"], params["temperatura"], params["max_tokens"], params["guardados"]),
+                         (30.0, 0.0, 800, False))
+        self.assertEqual(svc.overview(True)["parametros"]["timeout_segundos"], 30.0)
+        self.assertTrue(svc.overview(True)["verificacion_efectiva"])
+        # Con un proveedor activo del panel y sin fila valen los de siempre (120 s).
+        row = svc.create_provider(provider(), ADMIN)
+        svc.activate_provider(row["id"], ADMIN)
+        self.assertEqual(svc.overview(True)["parametros"]["timeout_segundos"], 120.0)
+
     def test_sin_env_ni_proveedor_no_hay_llm(self):
         svc, _ = service(env=None)
         self.assertIsNone(svc.resolve().settings)
@@ -420,7 +433,7 @@ class TestConnectionTests(unittest.TestCase):
         self.assertNotIn(CLAVE, result.model_dump_json())
 
     def test_errores_legibles_sin_clave(self):
-        for status, expected in ((401, "rechazó la clave"), (500, "HTTP 500"), (404, "HTTP 404")):
+        for status, expected in ((401, "clave falta o no es válida"), (400, "modelo no existe"), (500, "HTTP 500"), (404, "URL o el modelo no existen"), (429, "Límite de uso")):
             svc, repo = self.svc(lambda r, s=status: httpx.Response(s, text=f"error con {CLAVE}"))
             result = self.probar(svc, repo)
             self.assertFalse(result.ok)
@@ -434,13 +447,22 @@ class TestConnectionTests(unittest.TestCase):
         def down(request):
             raise httpx.ConnectError(f"no conecta {CLAVE}")
 
-        for handler, expected in ((timeout, "no respondió"), (down, "No se pudo conectar")):
+        for handler, expected in ((timeout, "No respondió a tiempo"), (down, "No se pudo conectar")):
             svc, repo = self.svc(handler)
             result = self.probar(svc, repo)
             self.assertFalse(result.ok)
             self.assertIn(expected, result.mensaje)
             self.assertNotIn(CLAVE, result.model_dump_json())
         self.assertEqual(len(self.requests), 2)  # sin reintentos: una llamada por prueba
+
+    def test_sin_clave_avisa_antes_de_llamar_salvo_servidor_propio(self):
+        svc, repo = self.svc(lambda r: httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]}))
+        row = svc.create_provider(provider(nombre="Gemini"), ADMIN)
+        result = svc.test_provider(row["id"])
+        self.assertEqual((result.ok, result.mensaje), (False, "Este proveedor no tiene clave."))
+        self.assertEqual(self.requests, [])
+        own = svc.create_provider(provider(nombre="Local", base_url="http://127.0.0.1:8080/v1"), ADMIN)
+        self.assertTrue(svc.test_provider(own["id"]).ok)
 
     def test_respuesta_que_no_es_json(self):
         svc, repo = self.svc(lambda r: httpx.Response(200, json={"choices": [{"message": {"content": "hola"}}]}))

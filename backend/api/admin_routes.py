@@ -948,11 +948,9 @@ def _env_verification_enabled() -> bool:
 @router.get("/llm", response_model=LlmOverview)
 def llm_overview(service: LlmConfigService = Depends(llm_config_service)) -> LlmOverview:
     def build() -> LlmOverview:
-        resolved = service.resolve()
         env_enabled = _env_verification_enabled()
         return LlmOverview(
-            proveedores=service.list_providers(),
-            parametros=service.get_params(),
+            **service.overview(env_enabled),
             presets=[
                 PresetOut(id=name, base_url=preset.base_url or "", modelo=preset.model,
                           requiere_clave=preset.needs_key, cuerpo_extra=preset.extra_body)
@@ -960,9 +958,6 @@ def llm_overview(service: LlmConfigService = Depends(llm_config_service)) -> Llm
             ],
             clave_disponible=service.key_available,
             verificacion_env=env_enabled,
-            verificacion_efectiva=service.verification_enabled(env_enabled),
-            origen=resolved.origin,
-            cambios=service.changes(),
         )
 
     return _llm_call(build)
