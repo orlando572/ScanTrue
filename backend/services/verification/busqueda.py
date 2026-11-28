@@ -5,6 +5,8 @@ A Tavily solo salen la consulta y los dominios: nunca el usuario, la cuenta ni l
 
 import logging
 import re
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
@@ -65,6 +67,24 @@ def armar_consulta(texto: str) -> str:
     return _recortar(consulta, CONSULTA_MAX)
 
 
+def normalizar_fecha(valor) -> str | None:
+    """`AAAA-MM-DD` desde RFC 2822 («Fri, 09 Jun 2023 00:27:41 GMT») o ISO 8601; None si no se entiende."""
+    texto = str(valor or "").strip()
+    if not texto:
+        return None
+    try:
+        fecha = parsedate_to_datetime(texto)
+        if fecha.tzinfo is not None:
+            fecha = fecha.astimezone(timezone.utc)
+        return fecha.date().isoformat()
+    except (TypeError, ValueError, IndexError):
+        pass
+    try:
+        return datetime.fromisoformat(texto.replace("Z", "+00:00")).date().isoformat()
+    except ValueError:
+        return None
+
+
 class BusquedaError(RuntimeError):
     code = "busqueda_no_disponible"
 
@@ -115,7 +135,7 @@ class Buscador:
             filas = response.json().get("results") or []
         except (ValueError, AttributeError):
             raise BusquedaError("La respuesta de Tavily no es JSON.") from None
-        resultados, vistas = [], set()
+        resultados, vistas, titulos = [], set(), set()
         for fila in filas:
             if not isinstance(fila, dict):
                 continue
@@ -123,13 +143,17 @@ class Buscador:
             if not url.startswith(("http://", "https://")) or url in vistas:
                 continue
             vistas.add(url)
-            fecha = fila.get("published_date")
+            titulo = _recortar(re.sub(r"\s+", " ", str(fila.get("title") or "")).strip(), 200) or _dominio(url)
+            clave = (_dominio(url), titulo.lower())
+            if clave in titulos:  # mismo medio y mismo título con otra URL
+                continue
+            titulos.add(clave)
             resultados.append(Resultado(
                 n=len(resultados) + 1,
-                titulo=_recortar(re.sub(r"\s+", " ", str(fila.get("title") or "")).strip(), 200) or _dominio(url),
+                titulo=titulo,
                 url=url,
                 dominio=_dominio(url),
-                fecha=str(fecha)[:40] if fecha else None,
+                fecha=normalizar_fecha(fila.get("published_date")),
                 extracto=_recortar(re.sub(r"\s+", " ", str(fila.get("content") or "")).strip(), EXTRACTO_MAX),
             ))
         return resultados[:MAX_RESULTADOS]

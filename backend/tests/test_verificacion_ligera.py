@@ -3,6 +3,7 @@
 import json
 import os
 import unittest
+from datetime import date
 from types import SimpleNamespace
 from unittest import mock
 from uuid import uuid4
@@ -100,6 +101,22 @@ class BuscadorTests(unittest.TestCase):
         self.assertEqual(resultados[0].fecha, "2026-11-20")
         self.assertIsNone(resultados[1].fecha)
 
+    def test_fechas_a_iso(self):
+        from backend.services.verification.busqueda import normalizar_fecha
+        for valor, esperado in (("Fri, 09 Jun 2023 00:27:41 GMT", "2023-06-09"), ("2026-11-20", "2026-11-20"),
+                                ("2026-11-20T10:00:00Z", "2026-11-20"), ("ayer", None), (None, None), ("", None)):
+            self.assertEqual(normalizar_fecha(valor), esperado, valor)
+        payload = {"results": [{"title": "T", "url": "https://rpp.pe/a", "content": "c",
+                                "published_date": "Fri, 09 Jun 2023 00:27:41 GMT"}]}
+        self.assertEqual(buscador_con(payload).buscar("q")[0].fecha, "2023-06-09")
+
+    def test_descarta_duplicados_por_dominio_y_titulo(self):
+        fila = lambda url, titulo: {"title": titulo, "url": url, "content": "c"}
+        payload = {"results": [fila("https://rpp.pe/a", "Alza del sol"), fila("https://www.rpp.pe/b", " ALZA  del sol "),
+                               fila("https://rpp.pe/a", "Otro"), fila("https://andina.pe/c", "Alza del sol")]}
+        res = buscador_con(payload).buscar("q")
+        self.assertEqual([(r.n, r.url) for r in res], [(1, "https://rpp.pe/a"), (2, "https://andina.pe/c")])
+
     def test_errores(self):
         with self.assertRaises(BusquedaError) as e:
             buscador_con({}, status=401).buscar("x")
@@ -122,13 +139,15 @@ class VerificadorTests(unittest.TestCase):
     def test_json_valido_se_guarda(self):
         v, pedidos = self.verificador([VALIDO])
         out = v(uuid4())
-        self.assertEqual((out.conclusion, out.prompt_version, out.model), ("falsa", "ligera-v1", "groq/m"))
+        self.assertEqual((out.conclusion, out.prompt_version, out.model), ("falsa", "ligera-v2", "groq/m"))
         self.assertEqual(out.claims, [])
         self.assertEqual(out.summary, VALIDO["explicacion"])
         self.assertEqual(out.sources, [{
             "id": 2, "titulo": "BCR aclara", "url": "https://andina.pe/b", "dominio": "andina.pe",
             "fecha": None, "extracto": "El BCR dijo que no habrá alza.", "postura": "desmiente"}])
         usuario = pedidos[0]["messages"][1]["content"]
+        self.assertTrue(usuario.startswith(f"FECHA DE HOY: {date.today().isoformat()}\n"))
+        self.assertIn("otra fecha", pedidos[0]["messages"][0]["content"])
         self.assertIn("[1] Sol estable — rpp.pe — 2026-11-20 — ", usuario)
         self.assertIn("[2] BCR aclara — andina.pe — sin fecha — ", usuario)
         self.assertIn("solo", pedidos[0]["messages"][0]["content"].lower())
@@ -301,7 +320,7 @@ class CacheTests(unittest.TestCase):
                 return True
 
         VerificationWorker(Cola(), VerificationSettings(True, 3, None), process=v).process_one()
-        self.assertEqual((guardado["conclusion"], guardado["model"], guardado["prompt_version"]), ("falsa", "groq/m", "ligera-v1"))
+        self.assertEqual((guardado["conclusion"], guardado["model"], guardado["prompt_version"]), ("falsa", "groq/m", "ligera-v2"))
         self.assertEqual(guardado["claims"], [])
 
 
