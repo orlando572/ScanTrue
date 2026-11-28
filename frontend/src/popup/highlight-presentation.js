@@ -8,8 +8,8 @@ export const HIGHLIGHT_QUESTION = 'Palabras que más pesan';
 const LEVEL_LIMITS = [0.15, 0.4, 0.7];
 
 export const HIGHLIGHT_LEGEND = [
-  { key: 'false', label: 'Empuja hacia «falso»' },
-  { key: 'true', label: 'Empuja hacia «verdadero»' },
+  { key: 'false', label: 'Empuja hacia "falso"' },
+  { key: 'true', label: 'Empuja hacia "verdadero"' },
 ];
 
 // 1 (leve), 2 o 3 (fuerte); 0 si no llega a marcarse.
@@ -27,7 +27,7 @@ function signed(value) {
 
 export function weightTitle(weight) {
   if (!Number.isFinite(weight) || weight === 0) return 'No cambia el resultado';
-  return `${weight > 0 ? 'Empuja hacia «falso»' : 'Empuja hacia «verdadero»'}: ${signed(weight)}`;
+  return `${weight > 0 ? 'Empuja hacia "falso"' : 'Empuja hacia "verdadero"'}: ${signed(weight)}`;
 }
 
 function validWords(text, words) {
