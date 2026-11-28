@@ -14,7 +14,7 @@ const STEPS = [
 const CRITERIA_TEXT = [
   { key: 'bilstm', state: 'Disponible', text: 'Lee la noticia de principio a fin, palabra por palabra, y busca formas de redactar típicas de las noticias falsas.' },
   { key: 'mbert', state: 'Disponible', text: 'Entiende cada palabra según las que la rodean, como lo haría un lector en español. Su opinión es la que más cuenta en el resultado final.' },
-  { key: 'web', state: 'Disponible', text: 'Busca en otras fuentes si lo que dice la noticia está confirmado, desmentido o si todavía no hay información.' },
+  { key: 'web', state: 'Disponible', text: 'Busca la noticia en fuentes de internet y te dice si es verdadera, falsa, engañosa o si no se pudo comprobar.' },
 ];
 
 export default function Home({ health }) {
@@ -43,7 +43,7 @@ export default function Home({ health }) {
           <div className="counter"><span className="label">Modelos que coinciden</span><b>{data && pairs > 0 ? <><CountUp value={share(data.comparacion.coinciden, pairs)} /> %</> : '—'}</b></div>
           <div className="counter"><span className="label">Páginas de origen</span><b><CountUp value={data ? data.dominios.length : null} /></b></div>
           {data?.verificaciones_web > 0 && (
-            <div className="counter"><span className="label">Verificados con fuentes</span><b><CountUp value={data.verificaciones_web} /></b></div>
+            <div className="counter"><span className="label">Comprobados con fuentes</span><b><CountUp value={data.verificaciones_web} /></b></div>
           )}
         </div>
       </section>
@@ -66,7 +66,7 @@ export default function Home({ health }) {
 
       <section className="section">
         <div className="section-head">
-          <h2 className="display h-page">Las tres revisiones</h2>
+          <h2 className="display h-page">Las tres formas de revisar</h2>
           <span className="label">Las tres disponibles</span>
         </div>
         <div className="grid-3 boot">
