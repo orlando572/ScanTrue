@@ -5,6 +5,7 @@ Uso (desde la raíz del repo):  PYTHONPATH=backend/.deps:. python -m backend.eva
 - Una sola búsqueda en Tavily por caso (SEARCH_API_KEY), guardada en resultados/busquedas.json.
 - Cada modelo se configura explícitamente con su preset y su clave `<PROV>_API_KEY` de backend/.env
   (no se usan LLM_BASE_URL ni LLM_MODEL del entorno). Mismo prompt y mensaje que `verificador.py`.
+- Con `--solo <proveedor>` solo corre ese modelo (el resto del progreso queda intacto).
 - Reanuda: lo ya registrado en resultados/comparacion.json no se vuelve a pedir.
 - Escribe resultados/comparacion.json y resultados/comparacion.md (la carpeta no se sube a git).
 """
@@ -147,6 +148,10 @@ def informe_md(casos: list[dict], corridas: dict, busquedas: dict) -> str:
 
 
 def main() -> int:
+    modelos = MODELOS
+    if "--solo" in sys.argv:
+        modelos = [sys.argv[sys.argv.index("--solo") + 1]]
+        assert modelos[0] in MODELOS, f"--solo debe ser uno de {MODELOS}"
     SALIDA.mkdir(exist_ok=True)
     env = dotenv_values(RAIZ / "backend" / ".env")
     casos = json.loads(CASOS.read_text(encoding="utf-8"))
@@ -154,7 +159,7 @@ def main() -> int:
     busquedas = buscar_todo(casos, env)
     comp = cargar(COMPARACION, {"corridas": {}})
     corridas = comp["corridas"]
-    for prov in MODELOS:
+    for prov in modelos:
         preset = PRESETS[prov]
         datos = corridas.setdefault(prov, {"modelo": preset.model, "casos": {}})
         if datos.get("no_disponible"):
@@ -164,7 +169,7 @@ def main() -> int:
             datos["no_disponible"] = f"falta {prov.upper()}_API_KEY"
             guardar(COMPARACION, comp)
             continue
-        llm = LlmClient(LlmSettings(preset.base_url, preset.model, clave, TIMEOUT, prov))
+        llm = LlmClient(LlmSettings(preset.base_url, preset.model, clave, TIMEOUT, prov, preset.extra_body))
         for c in casos:
             if c["id"] in datos["casos"]:
                 continue
