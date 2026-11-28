@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
-import { CriterionIcon, ResultCard } from '../components/Analysis.jsx';
+import { CriterionIcon } from '../components/Analysis.jsx';
 import { CountUp } from '../components/ui.jsx';
 import { publicApi } from '../lib/api.js';
 import { useLoad } from '../lib/hooks.js';
-import { CRITERIA, presentAnalysis, share } from '../lib/presentation.js';
+import { CRITERIA, share } from '../lib/presentation.js';
 
 const STEPS = [
   { title: 'Elige la noticia', text: 'Con la extensión de ScanTrue en tu navegador, selecciona el titular y algunos párrafos de la noticia que estás leyendo.' },
@@ -19,7 +19,6 @@ const CRITERIA_TEXT = [
 
 export default function Home({ health }) {
   const summary = useLoad((signal) => publicApi('/publico/resumen', { signal }), []);
-  const latest = useLoad((signal) => publicApi('/publico/analisis?limit=3', { signal }), []);
   const data = summary.data;
   const total = data?.total ?? 0;
   const disagreements = data?.comparacion?.discrepan ?? 0;
@@ -83,19 +82,6 @@ export default function Home({ health }) {
         </div>
       </section>
 
-      {latest.data?.elementos?.length > 0 && (
-        <section className="section">
-          <div className="section-head">
-            <h2 className="display h-page">Últimos resultados</h2>
-            <Link className="text-link" to="/resultados">Ver todos <span aria-hidden="true">→</span></Link>
-          </div>
-          <div className="cards boot">
-            {latest.data.elementos.map((item) => (
-              <ResultCard key={item.id} view={presentAnalysis(item)} to={`/resultados/${item.id}`} />
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }

@@ -3,7 +3,9 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import VectorField from './components/VectorField.jsx';
 import { SiteFooter, SiteHeader } from './components/Shell.jsx';
 import { useHealth } from './lib/hooks.js';
+import Analyze from './pages/Analyze.jsx';
 import Home from './pages/Home.jsx';
+import Refuted from './pages/Refuted.jsx';
 import Results from './pages/Results.jsx';
 import ResultDetail from './pages/ResultDetail.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
@@ -32,8 +34,10 @@ export default function App() {
         <main>
           <Routes>
             <Route path="/" element={<Home health={health} />} />
+            <Route path="/analizar" element={<Analyze />} />
             <Route path="/resultados" element={<Results />} />
             <Route path="/resultados/:id" element={<ResultDetail />} />
+            <Route path="/desmentidos" element={<Refuted />} />
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<Dashboard />} />
               <Route path="casos" element={<Cases />} />
