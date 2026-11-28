@@ -870,6 +870,31 @@ body {
   transition: border-color .15s, background-color .15s;
 }
 
+/* «¿Estás de acuerdo con el resultado?» */
+.agreement-vote { --panel-color: var(--color-accent); display: grid; gap: 10px; }
+.agreement-vote-choices { display: flex; gap: 8px; }
+.vote-choice {
+  min-width: 72px;
+  min-height: 40px;
+  border: 1px solid var(--color-line-2);
+  background: var(--color-surface);
+  padding: 0 16px;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color .15s, color .15s, background-color .15s;
+}
+.vote-choice:hover:not(:disabled) { border-color: var(--color-ink); color: var(--color-ink); }
+.vote-choice:disabled { cursor: wait; opacity: .55; }
+.vote-choice[aria-pressed='true'] { border-color: var(--vote-color); color: var(--vote-color); background: color-mix(in srgb, var(--vote-color) 14%, var(--color-surface)); }
+.vote-choice--yes { --vote-color: var(--color-real); }
+.vote-choice--no { --vote-color: var(--color-false); }
+.vote-choice:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.agreement-vote-note { margin: 0; color: var(--color-muted); font-size: 12px; line-height: 18px; }
+
 .result-detail:hover { border-color: var(--color-coral); background: var(--color-surface-2); }
 .result-detail svg { width: 20px; height: 20px; color: var(--color-coral); }
 .result-detail:disabled { opacity: .55; cursor: wait; }

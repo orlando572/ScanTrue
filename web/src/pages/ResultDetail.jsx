@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import AgreementVote from '../components/AgreementVote.jsx';
 import {
   CriterionIcon, Dial, Fragments, Source, Spectrum, StatusTags,
 } from '../components/Analysis.jsx';
@@ -268,7 +269,7 @@ export default function ResultDetail() {
           </p>
         </section>
 
-        <section className="panel panel--accent">
+        <section className="panel panel--accent detail-text">
           <h2 className="h-panel" style={{ margin: '0 0 16px' }}>
             Texto de la noticia
           </h2>
@@ -284,6 +285,10 @@ export default function ResultDetail() {
             </p>
           )}
           <Fragments fragments={view.fragments} />
+          {/* La pregunta va al fondo de la tarjeta del texto, aunque el texto sea corto. */}
+          <div className="detail-vote">
+            <AgreementVote analysisId={id} />
+          </div>
         </section>
       </div>
 

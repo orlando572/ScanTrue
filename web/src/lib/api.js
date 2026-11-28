@@ -107,12 +107,12 @@ async function guestSession(signal) {
   return storeGuest(await parse(await send('/invitados', { method: 'POST', signal })));
 }
 
-// Analiza un texto con el mismo endpoint que la extensión y devuelve la respuesta de la API.
-// Los modelos pueden tardar: el tiempo de espera es mayor que el de las lecturas.
-export async function analyzeText(text, { signal } = {}) {
+// Llama a la API con la sesión de invitado; si caducó, pide otra y repite la llamada una vez.
+// Los modelos pueden tardar: quien analiza pasa un tiempo de espera mayor que el de las lecturas.
+async function guestRequest(path, { signal, ...options } = {}) {
   const attempt = async () => {
     const session = await guestSession(signal);
-    return send('/analisis', { method: 'POST', body: { texto: text }, token: session.access_token, signal, timeout: 45_000 });
+    return send(path, { ...options, token: session.access_token, signal });
   };
   let response = await attempt();
   if (response.status === 401) {
@@ -120,6 +120,30 @@ export async function analyzeText(text, { signal } = {}) {
     response = await attempt();
   }
   return parse(response);
+}
+
+// Analiza un texto con el mismo endpoint que la extensión y devuelve la respuesta de la API.
+export function analyzeText(text, { signal } = {}) {
+  return guestRequest('/analisis', { method: 'POST', body: { texto: text }, timeout: 45_000, signal });
+}
+
+// «¿Estás de acuerdo?»: lo que esta pestaña votó en un análisis (true, false o null si no votó).
+// Sin sesión de invitado guardada no hay voto que buscar: no se crea una cuenta solo por mirar.
+export async function getMyVote(analysisId, { signal } = {}) {
+  if (!readGuest()) return null;
+  try {
+    const data = await guestRequest(`/analisis/${analysisId}/voto`, { signal });
+    return typeof data?.de_acuerdo === 'boolean' ? data.de_acuerdo : null;
+  } catch (error) {
+    if (error instanceof ApiError && error.status !== 0) return null;
+    throw error;
+  }
+}
+
+// Vota (o cambia el voto) y devuelve lo que quedó guardado. Aquí sí se crea el invitado si hace falta.
+export async function sendVote(analysisId, agree, { signal } = {}) {
+  const data = await guestRequest(`/analisis/${analysisId}/voto`, { method: 'PUT', body: { de_acuerdo: agree }, signal });
+  return data?.de_acuerdo;
 }
 
 // ── Sesión del administrador ──────────────────────────────────────

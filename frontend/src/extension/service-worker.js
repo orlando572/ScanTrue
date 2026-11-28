@@ -1,5 +1,6 @@
 import { clearCompletedAnalysis, getAnalysisOperation, startAnalysis } from './analysis.js';
 import { deleteHistoryDetail, getHistoryDetail, listHistory } from './history.js';
+import { getMyVote, sendVote } from './votes.js';
 import { getPublishedMetrics } from './metrics.js';
 import { closeAccountSession, getAccountState, loginAccount, registerAccount } from './account.js';
 import { countWords, hasMixedArticles, isDuplicate, joinFragments, normalizeFragments, pageDomain, samePage, sourceOf } from '../shared/selection.js';
@@ -138,6 +139,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     deleteHistoryDetail(message.id)
       .then(() => sendResponse({ ok: true, deleted: true }))
       .catch(() => sendResponse({ ok: false, error: 'No pudimos eliminar este análisis.' }));
+    return true;
+  }
+
+  if (message?.type === 'GET_MY_VOTE' && !sender.tab) {
+    getMyVote(message.id)
+      .then((vote) => sendResponse({ ok: true, vote }))
+      .catch((error) => sendResponse({ ok: false, error: error?.message ?? 'No pudimos consultar tu voto.' }));
+    return true;
+  }
+
+  if (message?.type === 'SEND_VOTE' && !sender.tab) {
+    sendVote(message.id, message.agree)
+      .then((vote) => sendResponse({ ok: true, vote }))
+      .catch((error) => sendResponse({ ok: false, error: error?.message ?? 'No pudimos guardar tu voto.' }));
     return true;
   }
 
