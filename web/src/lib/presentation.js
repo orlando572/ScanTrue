@@ -188,6 +188,23 @@ export function shortId(id) {
   return typeof id === 'string' ? id.replace(/-/g, '').slice(0, 6).toUpperCase() : '——';
 }
 
+// Votos «¿Estás de acuerdo?» de un caso (solo el panel los recibe). Sin votos no hay nada que mostrar.
+export function presentVotes(item) {
+  const total = Number.isInteger(item?.votos_total) ? item.votos_total : 0;
+  if (total <= 0) return null;
+  const against = Math.min(total, Math.max(0, Number.isInteger(item?.votos_en_contra) ? item.votos_en_contra : 0));
+  const percent = share(against, total);
+  return {
+    total,
+    against,
+    inFavor: total - against,
+    percentAgainst: percent,
+    // La mayoría de los votos va en contra del resultado del modelo.
+    disputed: against * 2 >= total,
+    label: `${percent} % en contra · ${total.toLocaleString('es-PE')} ${total === 1 ? 'voto' : 'votos'}`,
+  };
+}
+
 export function presentAnalysis(item) {
   const level = presentResultLevel(item?.probabilidad_falsa);
   const { models } = presentBreakdown(item);
@@ -215,6 +232,7 @@ export function presentAnalysis(item) {
     agreement: AGREEMENT[item?.comparacion] ?? AGREEMENT.no_disponible,
     chain: CHAIN[item?.estado_blockchain] ?? CHAIN.pendiente,
     verification: presentVerification(item?.verificacion_web),
+    votes: presentVotes(item),
   };
 }
 

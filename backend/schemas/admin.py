@@ -74,6 +74,9 @@ class AdminCase(PublicAnalysis):
     etiqueta_modelo: Label | None = None
     revision: Review | None = None
     seguimiento_verificacion: VerificationTracking | None = None
+    # «¿Estás de acuerdo?»: solo el panel ve los votos.
+    votos_total: int = 0
+    votos_en_contra: int = 0
 
 
 class AdminCaseDetail(PublicAnalysisDetail):
@@ -81,6 +84,8 @@ class AdminCaseDetail(PublicAnalysisDetail):
     etiqueta_modelo: Label | None = None
     revision: Review | None = None
     seguimiento_verificacion: VerificationTracking | None = None
+    votos_total: int = 0
+    votos_en_contra: int = 0
 
 
 class AdminCasePage(BaseModel):

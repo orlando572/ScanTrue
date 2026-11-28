@@ -44,6 +44,7 @@ from backend.schemas.public import (
     PublicSummary,
     WebVerification,
 )
+from backend.schemas.votes import VoteCounts
 
 
 SELECT_HISTORY_BASE = (
@@ -69,6 +70,8 @@ ADMIN_VERIFICATION_COLUMNS = f"{VERIFICATION_COLUMNS},{','.join(TRACKING_COLUMNS
 # Casos completados que entran en la duración media (los últimos, sin copias de otro análisis).
 DURATION_SAMPLE = 200
 REVIEW_COLUMNS = "decision,etiqueta_final,nota,evidencia,grupo_evento,fecha"
+# Votos «¿Estás de acuerdo?»: contadores de `analisis` (migración 015); solo los lee el panel.
+VOTE_COLUMNS = "votos_total,votos_en_contra"
 # En las listas los fragmentos van abreviados; el detalle los devuelve completos.
 LIST_FRAGMENT_LENGTH = 700
 LIST_FRAGMENT_COUNT = 6
@@ -90,6 +93,7 @@ def web_select(filters: AnalysisFilters | None = None, *, admin: bool = False) -
     if admin:
         review = filters is not None and filters.revision in (*REVIEW_DECISIONS, "revisado")
         parts.append(embed("revisiones", REVIEW_COLUMNS, required=review))
+        parts.append(VOTE_COLUMNS)
     return ",".join(parts)
 
 
@@ -684,6 +688,8 @@ class SupabaseRepository:
                 if verification else None
             ),
             "oculto": bool(row.get("oculto")),
+            "votos_total": int(row.get("votos_total") or 0),
+            "votos_en_contra": int(row.get("votos_en_contra") or 0),
             "etiqueta_modelo": (
                 None if probability is None else "falsa" if probability >= 0.5 else "real"
             ),
@@ -846,6 +852,70 @@ class SupabaseRepository:
             prefer="return=representation",
         )
         return bool(rows)
+
+    # ── «¿Estás de acuerdo?» (issue #17) ──────────────────────────────
+
+    def is_votable(self, analysis_id: UUID) -> bool:
+        """Se puede votar un análisis que existe y no está oculto (el mismo que ve la web)."""
+        rows = self._request(
+            "GET",
+            "analisis",
+            admin=True,
+            params=[("select", "id"), ("id", f"eq.{analysis_id}"), ("oculto", "is.false"), ("limit", 1)],
+        )
+        return bool(rows)
+
+    def get_vote(self, analysis_id: UUID, user_id: UUID) -> bool | None:
+        """El voto de esa persona (True = de acuerdo) o None si todavía no votó."""
+        rows = self._request(
+            "GET",
+            "votos_acuerdo",
+            admin=True,
+            params=[
+                ("select", "de_acuerdo"),
+                ("analisis_id", f"eq.{analysis_id}"),
+                ("usuario_id", f"eq.{user_id}"),
+                ("limit", 1),
+            ],
+        )
+        return bool(rows[0]["de_acuerdo"]) if rows else None
+
+    def save_vote(self, analysis_id: UUID, user_id: UUID, agree: bool) -> None:
+        """Un voto por persona y análisis: votar otra vez cambia el anterior.
+
+        Los contadores de `analisis` los recuenta un trigger de la base (migración 015).
+        """
+        self._request(
+            "POST",
+            "votos_acuerdo",
+            admin=True,
+            params={"on_conflict": "analisis_id,usuario_id"},
+            body={
+                "analisis_id": str(analysis_id),
+                "usuario_id": str(user_id),
+                "de_acuerdo": agree,
+                "fecha": datetime.now().astimezone().isoformat(),
+            },
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+
+    def get_vote_counts(self, analysis_id: UUID) -> VoteCounts | None:
+        rows = self._request(
+            "GET",
+            "analisis",
+            admin=True,
+            params=[("select", VOTE_COLUMNS), ("id", f"eq.{analysis_id}"), ("limit", 1)],
+        )
+        if not rows:
+            return None
+        total = int(rows[0].get("votos_total") or 0)
+        against = int(rows[0].get("votos_en_contra") or 0)
+        return VoteCounts(
+            votos_total=total,
+            votos_en_contra=against,
+            votos_a_favor=total - against,
+            desacuerdo=against / total if total else None,
+        )
 
     # ── Versiones de dataset ────────────────────────────────────────
 

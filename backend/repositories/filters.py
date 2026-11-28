@@ -30,6 +30,9 @@ ORDERS = {
     "menos_falsa": "probabilidad_unificada.asc.nullslast,fecha.desc,id.desc",
     # Panel: primero los casos donde BiLSTM y BETO discrepan (aprendizaje activo).
     "prioridad": "discrepa.desc,fecha.desc,id.desc",
+    # Panel: primero los casos donde la gente no está de acuerdo (más porcentaje en contra y, a
+    # igualdad, más votos). Sin votos van al final.
+    "desacuerdo": "desacuerdo.desc.nullslast,votos_total.desc,fecha.desc,id.desc",
 }
 # Cada valor del filtro incluye los registros antiguos equivalentes (versión 1 de la verificación).
 VERIFICATION_EQUIVALENTS = {
