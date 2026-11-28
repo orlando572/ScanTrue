@@ -662,9 +662,9 @@ class CopiaPorVersionTests(unittest.TestCase):
         VerificationWorker(Cola(), VerificationSettings(True, 3, None), process=None).process_one()
         self.assertEqual(vistas, ["ligera-v7"])
 
-    def test_migracion_013_cambia_la_firma_y_filtra_por_version(self):
+    def test_migracion_014_cambia_la_firma_y_filtra_por_version(self):
         from pathlib import Path
-        sql = (Path(__file__).parents[1] / "db" / "migrations" / "013_cache_version_prompts.sql").read_text(encoding="utf-8")
+        sql = (Path(__file__).parents[1] / "db" / "migrations" / "014_cache_version_prompts.sql").read_text(encoding="utf-8")
         for texto in ("drop function if exists public.copiar_verificacion_web(uuid);", "p_version text",
                       "version_prompts is not distinct from p_version", "security invoker", "set search_path = ''",
                       "to service_role", "notify pgrst"):

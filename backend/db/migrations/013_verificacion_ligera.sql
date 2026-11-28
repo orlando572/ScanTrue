@@ -1,4 +1,4 @@
--- Verificación web ligera (issue #12). Aplicar después de 011.
+-- Verificación web ligera (issue #12). Aplicar después de 012.
 -- La verificación ahora concluye con cuatro valores: verdadera, falsa, enganosa y no_comprobada.
 -- Los registros antiguos (respaldada, contradicha, fuera_de_contexto, evidencia_insuficiente)
 -- se conservan, así que la restricción acepta los ocho. La tabla afirmaciones_verificadas queda
