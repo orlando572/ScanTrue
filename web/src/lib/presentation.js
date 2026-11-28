@@ -161,6 +161,8 @@ export function presentAnalysis(item) {
     .map((text, index) => ({ number: String(index + 1).padStart(2, '0'), text: text.trim() }));
   const total = Number.isInteger(item?.fragmentos_total) ? item.fragmentos_total : fragments.length;
   const words = Number.isInteger(item?.palabras) ? item.palabras : 0;
+  // Solo los desmentidos (/publico/desmentidos) traen `consultas`: análisis del mismo texto en 30 días.
+  const queries = Number.isInteger(item?.consultas) ? item.consultas : null;
   return {
     id: item?.id,
     code: shortId(item?.id),
@@ -171,6 +173,7 @@ export function presentAnalysis(item) {
     hiddenFragments: Math.max(0, total - fragments.length),
     words: words > 0 ? `${words.toLocaleString('es-PE')} ${words === 1 ? 'palabra' : 'palabras'}` : null,
     truncated: item?.texto_recortado === true,
+    consultations: queries === null ? null : `${queries.toLocaleString('es-PE')} ${queries === 1 ? 'consulta' : 'consultas'}`,
     level,
     tone: level?.tone ?? 'none',
     models: models.map((model) => ({ ...model, ...CRITERIA[model.key] })),
