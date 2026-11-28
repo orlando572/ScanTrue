@@ -9,7 +9,7 @@ export { formatDate, presentResultLevel };
 export const CRITERIA = {
   bilstm: { name: 'BiLSTM', color: 'var(--color-acid)', role: 'Red recurrente: lee el texto palabra por palabra.' },
   mbert: { name: 'BETO', color: 'var(--color-violet)', role: 'Transformer en español: lee el texto en contexto.' },
-  web: { name: 'Verificación web', color: 'var(--color-blue)', role: 'Contrasta las afirmaciones con fuentes externas.' },
+  web: { name: 'Comprobación con fuentes', color: 'var(--color-blue)', role: 'Busca la noticia en fuentes de internet.' },
 };
 
 const AGREEMENT = {
@@ -25,34 +25,31 @@ const CHAIN = {
   fallido: { state: 'fail', label: 'Registro fallido' },
 };
 
-const CONCLUSIONS = {
-  respaldada: { label: 'Respaldada por fuentes', tone: 'very-low' },
-  contradicha: { label: 'Contradicha por fuentes', tone: 'very-high' },
-  fuera_de_contexto: { label: 'Fuera de contexto', tone: 'high' },
-  evidencia_insuficiente: { label: 'Evidencia insuficiente', tone: 'middle' },
+// Lo que comprobó la verificación con fuentes. Los valores viejos del backend se traducen.
+const VERDICTS = {
+  verdadera: { label: 'Verdadera', icon: '✅', tone: 'very-low', phrase: 'Fuentes confiables confirman lo principal de esta noticia.' },
+  falsa: { label: 'Falsa', icon: '❌', tone: 'very-high', phrase: 'Fuentes confiables desmienten esta noticia.' },
+  enganosa: { label: 'Engañosa', icon: '⚠️', tone: 'middle', phrase: 'Tiene algo de cierto, pero está exagerada o fuera de contexto.' },
+  no_comprobada: { label: 'No se pudo comprobar', icon: '⚪', tone: 'none', phrase: 'Buscamos y no encontramos información suficiente. Esto no significa que sea falsa.' },
+};
+const LEGACY_VERDICTS = {
+  respaldada: 'verdadera',
+  contradicha: 'falsa',
+  fuera_de_contexto: 'enganosa',
+  evidencia_insuficiente: 'no_comprobada',
+};
+export const verdictKey = (value) => (VERDICTS[value] ? value : LEGACY_VERDICTS[value] ?? null);
+
+const STANCES = {
+  confirma: 'Confirma',
+  desmiente: 'Desmiente',
+  matiza: 'Matiza',
 };
 
-// Lo que decidió el juicio de cada afirmación con las fuentes que encontró.
-const CLAIM_VERDICTS = {
-  apoyada: { label: 'Respaldada', tone: 'very-low' },
-  contradicha: { label: 'Contradicha', tone: 'very-high' },
-  fuera_de_contexto: { label: 'Fuera de contexto', tone: 'high' },
-  insuficiente: { label: 'Sin evidencia suficiente', tone: 'middle' },
-};
-const CLAIM_ORIGINS = { base_anterior: 'Verificada antes' };
-
-const VERIFICATION_STATES = {
-  pendiente: 'En cola de verificación',
-  en_proceso: 'Verificando con fuentes externas',
-  fallida: 'No se pudo verificar',
-};
-
-// Qué le pasa a un caso que todavía no tiene conclusión.
-const VERIFICATION_NOTES = {
-  pendiente: 'Está en la cola y se contrastará con fuentes externas cuando le toque.',
-  en_proceso: 'Se está contrastando con fuentes externas ahora mismo.',
-  fallida: 'No se pudo contrastar este texto con fuentes externas. La salida de los dos modelos sigue siendo válida.',
-};
+// Estados del servicio: no son resultados.
+const WORKING_LABEL = 'Comprobando con fuentes…';
+const WORKING_NOTE = 'El resultado de los modelos ya se puede ver mientras tanto.';
+const FAILED_LABEL = 'No pudimos comprobarlo ahora. Intentaremos después.';
 
 // Causas guardadas en `ultimo_error` (solo las ve el administrador).
 const FAILURE_REASONS = {
@@ -71,51 +68,65 @@ const FAILURE_REASONS = {
 const text = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
 const httpUrl = (value) => (typeof value === 'string' && /^https?:\/\//.test(value) ? value : null);
 
-function presentClaim(item, index) {
-  if (typeof item === 'string') return text(item) ? { id: index + 1, text: item.trim(), url: httpUrl(item), verdict: null, origin: null, sourceIds: [] } : null;
-  const label = text(item?.texto) ?? text(item?.afirmacion) ?? httpUrl(item?.url);
-  if (!label) return null;
-  return {
-    id: Number.isInteger(item?.id) ? item.id : index + 1,
-    text: label,
-    url: httpUrl(item?.url),
-    verdict: CLAIM_VERDICTS[item?.veredicto] ? { key: item.veredicto, ...CLAIM_VERDICTS[item.veredicto] } : null,
-    origin: CLAIM_ORIGINS[item?.origen] ?? null,
-    sourceIds: (Array.isArray(item?.fuente_ids) ? item.fuente_ids : []).filter(Number.isInteger),
-  };
+function sourceDate(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
 }
 
 function presentSource(item, index) {
-  if (typeof item === 'string') return text(item) ? { id: index + 1, text: item.trim(), url: httpUrl(item), domain: null, quote: null, consulted: null } : null;
+  if (typeof item === 'string') return text(item) ? { id: index + 1, text: item.trim(), url: httpUrl(item), domain: null, date: null, stance: null, quote: null } : null;
   const url = httpUrl(item?.url);
   const label = text(item?.titulo) ?? text(item?.texto) ?? url;
   if (!label) return null;
+  const stance = STANCES[item?.postura];
   return {
     id: Number.isInteger(item?.id) ? item.id : index + 1,
     text: label,
     url,
     domain: text(item?.dominio),
+    date: sourceDate(item?.fecha),
+    stance: stance ? { key: item.postura, label: stance } : null,
     quote: text(item?.extracto),
-    consulted: item?.consultada_en ? formatDate(item.consultada_en) : null,
   };
 }
 
-// Tercer criterio: la verificación con fuentes externas (incremento 2).
+// Tercer criterio: la comprobación con fuentes externas.
 export function presentVerification(verification) {
   if (!verification) {
-    return { state: 'none', label: 'Sin verificar', tone: null, summary: null, note: null, sources: [], claims: [] };
+    return { state: 'none', key: null, label: 'Sin verificar', icon: null, tone: null, phrase: null, explanation: null, note: null, summary: null, sources: [] };
   }
-  const conclusion = verification.estado === 'completada' ? CONCLUSIONS[verification.conclusion] : null;
-  const list = (items, present) => (Array.isArray(items) ? items : []).map(present).filter(Boolean);
+  const key = verification.estado === 'completada' ? verdictKey(verification.conclusion) : null;
+  const verdict = key ? VERDICTS[key] : null;
+  const failed = !verdict && verification.estado === 'fallida';
+  const sources = (Array.isArray(verification.fuentes) ? verification.fuentes : []).map(presentSource).filter(Boolean);
+  const summary = text(verification.resumen);
   return {
-    state: conclusion ? 'done' : verification.estado === 'fallida' ? 'failed' : 'working',
-    label: conclusion?.label ?? VERIFICATION_STATES[verification.estado] ?? 'En cola de verificación',
-    tone: conclusion?.tone ?? null,
-    summary: text(verification.resumen),
-    note: conclusion ? null : VERIFICATION_NOTES[verification.estado] ?? VERIFICATION_NOTES.pendiente,
-    sources: list(verification.fuentes, presentSource),
-    claims: list(verification.afirmaciones, presentClaim),
+    state: verdict ? 'done' : failed ? 'failed' : 'working',
+    key,
+    label: verdict?.label ?? (failed ? FAILED_LABEL : WORKING_LABEL),
+    icon: verdict?.icon ?? null,
+    tone: verdict?.tone ?? null,
+    phrase: verdict?.phrase ?? null,
+    explanation: verdict ? summary : null,
+    note: verdict ? null : failed ? null : WORKING_NOTE,
+    summary: verdict ? summary : null,
+    sources,
   };
+}
+
+// Si las fuentes contradicen el aspecto del texto, una línea para que el lector sepa a qué atenerse.
+const DISCREPANCY_FALSE_STYLE = 'La forma de escribirlo se parece a la de noticias falsas, pero las fuentes la confirman. Para los hechos, guíate por la comprobación.';
+const DISCREPANCY_TRUE_STYLE = 'Está escrita como una noticia real, pero las fuentes la desmienten. Para los hechos, guíate por la comprobación.';
+
+// `view`: resultado de presentAnalysis (su `tone` sale del resultado unificado de los modelos).
+export function presentDiscrepancy(view) {
+  const verification = view?.verification;
+  if (verification?.state !== 'done') return null;
+  if ((view.tone === 'high' || view.tone === 'very-high') && verification.key === 'verdadera') return DISCREPANCY_FALSE_STYLE;
+  if ((view.tone === 'low' || view.tone === 'very-low') && verification.key === 'falsa') return DISCREPANCY_TRUE_STYLE;
+  return null;
 }
 
 // Seguimiento de un caso para el administrador: intentos, causa de la falla y si se puede reintentar.

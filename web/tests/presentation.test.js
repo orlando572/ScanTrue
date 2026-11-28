@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  presentAnalysis, presentQueue, presentTracking, presentVerification, readSplit, share, shortId,
+  presentAnalysis, presentDiscrepancy, presentQueue, presentTracking, presentVerification, readSplit, share, shortId,
 } from '../src/lib/presentation.js';
 
 const item = {
@@ -37,7 +37,7 @@ test('presenta un análisis con fragmentos numerados y los tres criterios', () =
   assert.equal(view.agreement.state, 'disagree');
   assert.equal(view.chain.state, 'ok');
   assert.equal(view.verification.state, 'none');
-  assert.equal(view.verification.label, 'Aún no disponible');
+  assert.equal(view.verification.label, 'Sin verificar');
 });
 
 test('un análisis incompleto no inventa valores', () => {
@@ -51,85 +51,84 @@ test('un análisis incompleto no inventa valores', () => {
   assert.equal(shortId(undefined), '——');
 });
 
-test('la verificación web (incremento 2) ya se sabe presentar', () => {
-  const done = presentVerification({
-    estado: 'completada', conclusion: 'contradicha', resumen: ' Dos fuentes lo desmienten. ',
-    fuentes: [{ titulo: 'Agencia', url: 'https://agencia.example/nota' }, 'https://otra.example', { url: 'javascript:alert(1)' }],
-    afirmaciones: ['El puente se cerró', { afirmacion: 'Hubo 3 heridos' }],
-  });
-  assert.equal(done.state, 'done');
-  assert.equal(done.label, 'Contradicha por fuentes');
-  assert.equal(done.tone, 'very-high');
-  assert.equal(done.summary, 'Dos fuentes lo desmienten.');
-  assert.deepEqual(done.sources.map((source) => [source.text, source.url]), [
-    ['Agencia', 'https://agencia.example/nota'],
-    ['https://otra.example', 'https://otra.example'],
-  ]);
-  assert.deepEqual(done.claims.map((claim) => claim.text), ['El puente se cerró', 'Hubo 3 heridos']);
-  assert.equal(done.note, null);
-  assert.equal(presentVerification({ estado: 'en_proceso' }).state, 'working');
-  assert.equal(presentVerification({ estado: 'fallida' }).label, 'No se pudo verificar');
-});
-
-const COMPLETE = {
+const DONE = {
   estado: 'completada',
-  conclusion: 'contradicha',
-  resumen: 'Una afirmación contradice a la noticia.',
-  afirmaciones: [
-    { id: 1, texto: 'Vargas Llosa recibió el Nobel en 1982', veredicto: 'contradicha', fuente_ids: [1, 3], origen: 'busqueda' },
-    { id: 2, texto: 'Nació en Arequipa', veredicto: 'insuficiente', fuente_ids: [], origen: 'base_anterior' },
-    { id: 3, texto: 'Dato con veredicto desconocido', veredicto: 'raro' },
-    { id: 4, texto: '   ' },
-  ],
+  conclusion: 'falsa',
+  resumen: ' Dos medios lo desmienten. ',
   fuentes: [
-    { id: 1, titulo: 'Wikipedia', url: 'https://es.wikipedia.org/wiki/X', dominio: 'es.wikipedia.org', extracto: 'ganó el Nobel en 2010', consultada_en: '2026-11-15T16:00:00Z' },
-    { id: 3, titulo: 'Sin enlace seguro', url: 'javascript:alert(1)', extracto: '   ' },
+    { id: 1, titulo: 'RPP', url: 'https://rpp.pe/nota', dominio: 'rpp.pe', fecha: '2026-11-20', postura: 'desmiente' },
+    { id: 2, titulo: 'Sin enlace seguro', url: 'javascript:alert(1)', postura: 'matiza' },
+    { id: 3, titulo: 'Otra', postura: 'rara' },
+    { titulo: '   ' },
   ],
+  afirmaciones: [{ texto: 'se ignora' }],
 };
 
-test('cada afirmación lleva su veredicto, su origen y las fuentes en que se apoya', () => {
-  const view = presentVerification(COMPLETE);
-  assert.equal(view.state, 'done');
-  assert.deepEqual(view.claims.map((claim) => claim.id), [1, 2, 3]);
-  assert.deepEqual(view.claims[0].verdict, { key: 'contradicha', label: 'Contradicha', tone: 'very-high' });
-  assert.deepEqual(view.claims[0].sourceIds, [1, 3]);
-  assert.equal(view.claims[0].origin, null);
-  assert.equal(view.claims[1].origin, 'Verificada antes');
-  assert.equal(view.claims[1].verdict.label, 'Sin evidencia suficiente');
-  assert.equal(view.claims[2].verdict, null);
-});
-
-test('las fuentes muestran dominio, cita y fecha, y solo enlazan direcciones http', () => {
-  const [wiki, unsafe] = presentVerification(COMPLETE).sources;
-  assert.equal(wiki.domain, 'es.wikipedia.org');
-  assert.equal(wiki.quote, 'ganó el Nobel en 2010');
-  assert.ok(wiki.consulted);
-  assert.equal(unsafe.url, null);
-  assert.equal(unsafe.quote, null);
-  assert.equal(unsafe.id, 3);
-});
-
-test('las cuatro conclusiones y los cuatro estados se presentan distinto', () => {
-  const conclusions = ['respaldada', 'contradicha', 'fuera_de_contexto', 'evidencia_insuficiente']
+test('los cuatro resultados se presentan con icono, palabra, tono y frase fija', () => {
+  const views = ['verdadera', 'falsa', 'enganosa', 'no_comprobada']
     .map((conclusion) => presentVerification({ estado: 'completada', conclusion }));
-  assert.deepEqual(conclusions.map((view) => view.label), [
-    'Respaldada por fuentes', 'Contradicha por fuentes', 'Fuera de contexto', 'Evidencia insuficiente',
+  assert.deepEqual(views.map((view) => [view.label, view.icon, view.tone]), [
+    ['Verdadera', '✅', 'very-low'], ['Falsa', '❌', 'very-high'], ['Engañosa', '⚠️', 'middle'], ['No se pudo comprobar', '⚪', 'none'],
   ]);
-  assert.equal(new Set(conclusions.map((view) => view.tone)).size, 4);
-  assert.ok(conclusions.every((view) => view.state === 'done' && view.note === null));
+  assert.ok(views.every((view) => view.state === 'done' && view.phrase));
+  assert.equal(views[0].phrase, 'Fuentes confiables confirman lo principal de esta noticia.');
+  assert.equal(views[3].phrase, 'Buscamos y no encontramos información suficiente. Esto no significa que sea falsa.');
+});
 
-  const waiting = ['pendiente', 'en_proceso', 'fallida'].map((estado) => presentVerification({ estado }));
-  assert.deepEqual(waiting.map((view) => view.state), ['working', 'working', 'failed']);
-  assert.equal(new Set(waiting.map((view) => view.label)).size, 3);
-  assert.ok(waiting.every((view) => view.tone === null && view.note));
-  assert.match(waiting[2].note, /dos modelos/);
+test('los valores viejos de la conclusión se traducen', () => {
+  const keys = ['respaldada', 'contradicha', 'fuera_de_contexto', 'evidencia_insuficiente']
+    .map((conclusion) => presentVerification({ estado: 'completada', conclusion }).key);
+  assert.deepEqual(keys, ['verdadera', 'falsa', 'enganosa', 'no_comprobada']);
+});
+
+test('pendiente, en proceso y fallida no son resultados', () => {
+  const [pending, running, failed] = ['pendiente', 'en_proceso', 'fallida'].map((estado) => presentVerification({ estado, conclusion: 'verdadera' }));
+  assert.equal(pending.label, 'Comprobando con fuentes…');
+  assert.equal(running.label, 'Comprobando con fuentes…');
+  assert.equal(failed.label, 'No pudimos comprobarlo ahora. Intentaremos después.');
+  assert.deepEqual([pending.state, running.state, failed.state], ['working', 'working', 'failed']);
+  assert.ok([pending, running, failed].every((view) => view.tone === null && view.key === null && view.phrase === null));
   assert.equal(presentVerification(null).state, 'none');
+  assert.equal(presentVerification(null).label, 'Sin verificar');
 });
 
 test('un caso completado sin conclusión conocida no inventa una', () => {
   const view = presentVerification({ estado: 'completada', conclusion: 'otra' });
   assert.equal(view.state, 'working');
   assert.equal(view.tone, null);
+});
+
+test('la explicación es el resumen y las afirmaciones antiguas se ignoran', () => {
+  const view = presentVerification(DONE);
+  assert.equal(view.explanation, 'Dos medios lo desmienten.');
+  assert.equal('claims' in view, false);
+});
+
+test('las fuentes llevan dominio, fecha y postura, y solo enlazan direcciones http', () => {
+  const view = presentVerification(DONE);
+  assert.deepEqual(view.sources.map((source) => source.text), ['RPP', 'Sin enlace seguro', 'Otra']);
+  const [rpp, unsafe, other] = view.sources;
+  assert.equal(rpp.url, 'https://rpp.pe/nota');
+  assert.equal(rpp.domain, 'rpp.pe');
+  assert.match(rpp.date, /20/);
+  assert.deepEqual(rpp.stance, { key: 'desmiente', label: 'Desmiente' });
+  assert.equal(unsafe.url, null);
+  assert.equal(unsafe.stance.label, 'Matiza');
+  assert.equal(other.stance, null);
+});
+
+test('la línea de discrepancia solo sale cuando las fuentes contradicen a los modelos', () => {
+  const analysis = (probabilidad, conclusion, estado = 'completada') => presentAnalysis({
+    ...item, probabilidad_falsa: probabilidad, verificacion_web: { estado, conclusion },
+  });
+  assert.match(presentDiscrepancy(analysis(0.85, 'verdadera')), /se parece a la de noticias falsas/);
+  assert.match(presentDiscrepancy(analysis(0.7, 'respaldada')), /las fuentes la confirman/);
+  assert.match(presentDiscrepancy(analysis(0.1, 'falsa')), /escrita como una noticia real/);
+  assert.equal(presentDiscrepancy(analysis(0.85, 'falsa')), null);
+  assert.equal(presentDiscrepancy(analysis(0.5, 'verdadera')), null);
+  assert.equal(presentDiscrepancy(analysis(0.85, 'enganosa')), null);
+  assert.equal(presentDiscrepancy(analysis(0.85, 'verdadera', 'en_proceso')), null);
+  assert.equal(presentDiscrepancy(presentAnalysis(item)), null);
 });
 
 test('el seguimiento explica la falla y dice cuándo se puede reintentar', () => {
