@@ -17,6 +17,7 @@ from uuid import UUID
 
 from backend.core.config import FactCheckSettings, LlmSettings, SearchSettings
 from backend.services.llm_client import LlmClient, LlmInvalidResponse
+from backend.services.llm_config import ConfiguredLlm
 from backend.services.verification.busqueda import Buscador, FactCheck, Resultado, armar_consulta
 from backend.services.verification.sitios import host_de
 from backend.services.verification.worker import PROMPT_VERSION, VerificationOutcome
@@ -198,22 +199,25 @@ class Verificador:
         )
 
 
-def build_verifier(repository: TextRepository) -> Verificador | None:
-    """El verificador con la configuración del entorno, o None (con el motivo en el registro)."""
+def build_verifier(repository: TextRepository, llm_config=None) -> Verificador | None:
+    """El verificador, o None (con el motivo en el registro).
+
+    Con `llm_config` (panel) el LLM se resuelve en cada verificación; sin él, sale del entorno.
+    """
     try:
-        llm_settings = LlmSettings.from_environment()
+        llm_settings = None if llm_config else LlmSettings.from_environment()
         search_settings = SearchSettings.from_environment()
         factcheck_settings = FactCheckSettings.from_environment()
     except ValueError:
         logger.exception("La configuración de la verificación (LLM o búsqueda) no es válida")
         return None
-    if llm_settings is None:
+    if llm_config is None and llm_settings is None:
         logger.error("La verificación requiere LLM_PROVIDER y LLM_API_KEY (o LLM_BASE_URL local); queda desactivada")
         return None
     if search_settings is None:
         logger.error("La verificación requiere SEARCH_API_KEY (Tavily); queda desactivada")
         return None
     return Verificador(
-        repository, LlmClient(llm_settings),
+        repository, ConfiguredLlm(llm_config) if llm_config else LlmClient(llm_settings),
         Buscador(search_settings, factcheck=FactCheck(factcheck_settings) if factcheck_settings else None),
     )

@@ -152,6 +152,7 @@ def analyze(
         repository,
         getattr(request.app.state, "verification_settings", None),
         analysis_id,
+        getattr(request.app.state, "llm_config", None),
     )
     if background_tasks is not None:
         background_tasks.add_task(*enqueue)

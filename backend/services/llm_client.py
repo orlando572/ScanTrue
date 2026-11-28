@@ -94,13 +94,13 @@ class LlmClient:
         self._client.close()
 
     def complete_json(
-        self, system: str, user: str, *, max_tokens: int = 800, temperature: float = 0.0
+        self, system: str, user: str, *, max_tokens: int | None = None, temperature: float | None = None
     ) -> dict:
         payload = {
             "model": self.settings.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "max_tokens": max_tokens,
-            "temperature": temperature,
+            "max_tokens": self.settings.max_tokens if max_tokens is None else max_tokens,
+            "temperature": self.settings.temperature if temperature is None else temperature,
             "stream": False,
             **(self.settings.extra_body or {}),
         }
