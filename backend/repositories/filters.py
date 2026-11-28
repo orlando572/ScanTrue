@@ -31,9 +31,19 @@ ORDERS = {
     # Panel: primero los casos donde BiLSTM y BETO discrepan (aprendizaje activo).
     "prioridad": "discrepa.desc,fecha.desc,id.desc",
 }
-VERIFICATION_CONCLUSIONS = (
-    "respaldada", "contradicha", "fuera_de_contexto", "evidencia_insuficiente",
-)
+# Cada valor del filtro incluye los registros antiguos equivalentes (versión 1 de la verificación).
+VERIFICATION_EQUIVALENTS = {
+    "verdadera": ("verdadera", "respaldada"),
+    "falsa": ("falsa", "contradicha"),
+    "enganosa": ("enganosa", "fuera_de_contexto"),
+    "no_comprobada": ("no_comprobada", "evidencia_insuficiente"),
+}
+# Los nombres viejos se traducen al valor nuevo y devuelven lo mismo.
+VERIFICATION_OLD_NAMES = {
+    "respaldada": "verdadera", "contradicha": "falsa",
+    "fuera_de_contexto": "enganosa", "evidencia_insuficiente": "no_comprobada",
+}
+VERIFICATION_CONCLUSIONS = (*VERIFICATION_EQUIVALENTS, *VERIFICATION_OLD_NAMES)
 # Estados de la cola que el panel puede filtrar (completada ya se ve por su conclusión).
 VERIFICATION_STATES = ("pendiente", "en_proceso", "fallida")
 REVIEW_DECISIONS = ("aprobado", "corregido", "descartado")
@@ -101,7 +111,8 @@ def filter_params(filters: AnalysisFilters) -> Params:
     if filters.verificacion == "sin_verificar":
         params.append(("verificaciones_web", "is.null"))
     elif filters.verificacion in VERIFICATION_CONCLUSIONS:
-        params.append(("verificaciones_web.conclusion", f"eq.{filters.verificacion}"))
+        value = VERIFICATION_OLD_NAMES.get(filters.verificacion, filters.verificacion)
+        params.append(("verificaciones_web.conclusion", f"in.({','.join(VERIFICATION_EQUIVALENTS[value])})"))
     elif filters.verificacion in VERIFICATION_STATES:
         params.append(("verificaciones_web.estado", f"eq.{filters.verificacion}"))
     if filters.revision == "pendiente":

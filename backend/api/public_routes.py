@@ -18,7 +18,8 @@ router = APIRouter(prefix="/publico")
 
 Comparison = Literal["coinciden", "discrepan", "no_disponible"]
 Verification = Literal[
-    "sin_verificar", "respaldada", "contradicha", "fuera_de_contexto", "evidencia_insuficiente"
+    "sin_verificar", "verdadera", "falsa", "enganosa", "no_comprobada",
+    "respaldada", "contradicha", "fuera_de_contexto", "evidencia_insuficiente",
 ]
 PublicOrder = Literal["recientes", "antiguos", "mas_falsa", "menos_falsa"]
 

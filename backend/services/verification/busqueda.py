@@ -1,0 +1,135 @@
+"""Búsqueda en Tavily: una consulta limpia, solo en los sitios de confianza.
+
+A Tavily solo salen la consulta y los dominios: nunca el usuario, la cuenta ni la URL de la página.
+"""
+
+import logging
+import re
+from dataclasses import dataclass
+from urllib.parse import urlparse
+
+import httpx
+
+from backend.core.config import SearchSettings
+from backend.services.verification.sitios import SITIOS
+
+logger = logging.getLogger(__name__)
+
+TAVILY_URL = "https://api.tavily.com/search"
+MAX_RESULTADOS = 5
+EXTRACTO_MAX = 400
+CONSULTA_MAX = 250
+
+URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
+EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿️‍]")
+MESES = r"(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)"
+FECHA = re.compile(rf"\b\d{{1,2}}\s+de\s+{MESES}(?:\s+(?:de|del)\s+\d{{4}})?|\b\d{{1,2}}[/-]\d{{1,2}}[/-]\d{{2,4}}\b", re.I)
+# Líneas enteras que no son la noticia.
+LINEA_RUIDO = re.compile(
+    r"^\s*(?:compartir|comparte|lee\s+tambi[eé]n|te\s+puede\s+interesar|s[ií]guenos|suscr[ií]bete|"
+    r"publicidad|etiquetas?|por\s+(?:la\s+)?redacci[oó]n|redacci[oó]n\b|por\s+[A-ZÁÉÍÓÚÑ][\wáéíóúñ.]*(?:\s+[A-ZÁÉÍÓÚÑ][\wáéíóúñ.]*){0,3}\s*$)",
+    re.I,
+)
+# Frases gancho completas (se saltan) y palabras gancho al inicio de una frase (se quitan).
+GANCHO_FRASE = re.compile(
+    r"antes\s+de\s+que\s+(?:lo|la|lo\s+vayan\s+a)\s+(?:borren|eliminen|censuren)|^\W*(?:comparte|difunde|reenv[ií]a)\b|"
+    r"no\s+lo\s+vas\s+a\s+creer",
+    re.I,
+)
+GANCHO_INICIO = re.compile(
+    r"^\W*(?:atenci[oó]n|urgente|alerta|importante|ojo|cuidado|[uú]ltima\s+hora|viral|incre[ií]ble)\b\W*",
+    re.I,
+)
+
+
+def _recortar(texto: str, limite: int) -> str:
+    if len(texto) <= limite:
+        return texto
+    corte = texto[:limite].rsplit(" ", 1)[0]
+    return (corte or texto[:limite]).rstrip(" ,;:")
+
+
+def armar_consulta(texto: str) -> str:
+    """Las primeras frases de la noticia, sin ruido, hasta unos 250 caracteres (sin LLM)."""
+    lineas = [l for l in (texto or "").splitlines() if not (len(l.strip()) < 80 and LINEA_RUIDO.match(l))]
+    limpio = EMOJI.sub(" ", FECHA.sub(" ", URL.sub(" ", " ".join(lineas))))
+    limpio = re.sub(r"\s+", " ", limpio).strip()
+    frases = [f.strip() for f in re.split(r"(?<=[.!?])\s+", limpio) if f.strip()]
+    frases = [GANCHO_INICIO.sub("", f).strip() for f in frases if not GANCHO_FRASE.search(f)]
+    frases = [f for f in frases if len(f) > 1]
+    consulta = ""
+    for frase in frases:
+        if consulta and len(consulta) + 1 + len(frase) > CONSULTA_MAX:
+            break
+        consulta = f"{consulta} {frase}".strip()
+    return _recortar(consulta, CONSULTA_MAX)
+
+
+class BusquedaError(RuntimeError):
+    code = "busqueda_no_disponible"
+
+    def __init__(self, message: str, code: str | None = None) -> None:
+        super().__init__(message)
+        if code:
+            self.code = code
+
+
+@dataclass(frozen=True)
+class Resultado:
+    n: int
+    titulo: str
+    url: str
+    dominio: str
+    fecha: str | None
+    extracto: str
+
+
+def _dominio(url: str) -> str:
+    host = (urlparse(url).hostname or "").lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+class Buscador:
+    def __init__(self, settings: SearchSettings, *, transport: httpx.BaseTransport | None = None) -> None:
+        self._client = httpx.Client(
+            timeout=settings.timeout, transport=transport, trust_env=False,
+            headers={"Authorization": f"Bearer {settings.api_key}"},
+        )
+
+    def buscar(self, consulta: str) -> list[Resultado]:
+        body = {
+            "query": consulta, "search_depth": "basic", "max_results": MAX_RESULTADOS,
+            "include_domains": SITIOS, "include_published_date": True,
+        }
+        try:
+            response = self._client.post(TAVILY_URL, json=body)
+        except httpx.TimeoutException:
+            raise BusquedaError("Tavily no respondió a tiempo.", "tiempo_agotado") from None
+        except httpx.TransportError as exc:
+            raise BusquedaError(f"No se pudo conectar con Tavily ({type(exc).__name__}).") from None
+        if response.status_code in (401, 403):
+            raise BusquedaError("Tavily rechazó la clave de API.", "no_autorizado")
+        if not response.is_success:
+            raise BusquedaError(f"Tavily respondió HTTP {response.status_code}.")
+        try:
+            filas = response.json().get("results") or []
+        except (ValueError, AttributeError):
+            raise BusquedaError("La respuesta de Tavily no es JSON.") from None
+        resultados, vistas = [], set()
+        for fila in filas:
+            if not isinstance(fila, dict):
+                continue
+            url = str(fila.get("url") or "").strip()
+            if not url.startswith(("http://", "https://")) or url in vistas:
+                continue
+            vistas.add(url)
+            fecha = fila.get("published_date")
+            resultados.append(Resultado(
+                n=len(resultados) + 1,
+                titulo=_recortar(re.sub(r"\s+", " ", str(fila.get("title") or "")).strip(), 200) or _dominio(url),
+                url=url,
+                dominio=_dominio(url),
+                fecha=str(fecha)[:40] if fecha else None,
+                extracto=_recortar(re.sub(r"\s+", " ", str(fila.get("content") or "")).strip(), EXTRACTO_MAX),
+            ))
+        return resultados[:MAX_RESULTADOS]
