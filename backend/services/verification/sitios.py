@@ -1,14 +1,50 @@
-"""Sitios en los que se busca (lista simple; la issue #18 la moverá a la administración)."""
+"""Sitios en los que se busca y su tipo (lista simple; la issue #18 la moverá a la administración).
 
-SITIOS = [
-    "larepublica.pe",
-    "elcomercio.pe",
-    "rpp.pe",
-    "andina.pe",
-    "gob.pe",
-    "ojo-publico.com",
-    "efe.com",
-    "afp.com",
-    "bbc.com",
-    "maldita.es",
-]
+Tipos: verificador (medios de verificación), agencia, oficial (Estado) y medio.
+"""
+
+from urllib.parse import urlparse
+
+TIPOS = {
+    "ojo-publico.com": "verificador", "maldita.es": "verificador",
+    "chequeado.com": "verificador", "newtral.es": "verificador",
+    "efe.com": "agencia", "afp.com": "agencia",
+    "gob.pe": "oficial", "elperuano.pe": "oficial", "andina.pe": "oficial",
+    "bbc.com": "medio", "elcomercio.pe": "medio", "gestion.pe": "medio", "rpp.pe": "medio",
+    "larepublica.pe": "medio",  # es «verificador» solo bajo /verificador/
+}
+SITIOS = list(TIPOS)
+# Agencias que publican sus verificaciones en subdominios (factual.afp.com, verifica.efe.com).
+VERIFICADORES_DE_AGENCIA = ("afp.com", "efe.com")
+SECCIONES_EXCLUIDAS = (
+    "/opinion", "/publirreportaje", "/entretenimiento", "/espectaculos", "/farandula", "/columnistas", "/blogs",
+)
+
+
+def host_de(url: str) -> str:
+    host = (urlparse(url).hostname or "").lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def _base(host: str, dominios) -> str | None:
+    return next((d for d in dominios if host == d or host.endswith("." + d)), None)
+
+
+def tipo_de(url: str) -> str | None:
+    """El tipo del sitio de la URL, o None si no está en la lista."""
+    base = _base(host_de(url), TIPOS)
+    if base is None:
+        return None
+    if base == "larepublica.pe":
+        return "verificador" if (urlparse(url).path or "").lower().startswith("/verificador/") else "medio"
+    return TIPOS[base]
+
+
+def es_verificador_de_factcheck(url: str) -> bool:
+    """¿Se acepta una verificación de Google Fact Check publicada en esta URL?"""
+    return tipo_de(url) == "verificador" or _base(host_de(url), VERIFICADORES_DE_AGENCIA) is not None
+
+
+def seccion_excluida(url: str) -> bool:
+    ruta = (urlparse(url).path or "").lower()
+    return any(patron in ruta for patron in SECCIONES_EXCLUIDAS)

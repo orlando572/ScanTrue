@@ -7,18 +7,21 @@ import logging
 import re
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import urlparse
 
 import httpx
 
-from backend.core.config import SearchSettings
-from backend.services.verification.sitios import SITIOS
+from backend.core.config import FactCheckSettings, SearchSettings
+from backend.services.verification.sitios import (
+    SITIOS, es_verificador_de_factcheck, host_de, seccion_excluida, tipo_de,
+)
 
 logger = logging.getLogger(__name__)
 
 TAVILY_URL = "https://api.tavily.com/search"
-MAX_RESULTADOS = 5
+MAX_RESULTADOS = 10
+FACTCHECK_URL = "https://factchecktools.googleapis.com/v1alpha1/claims:search"
 EXTRACTO_MAX = 400
 CONSULTA_MAX = 250
 
@@ -102,21 +105,80 @@ class Resultado:
     dominio: str
     fecha: str | None
     extracto: str
+    tipo: str = "medio"
+    origen: str = "busqueda"
 
 
-def _dominio(url: str) -> str:
-    host = (urlparse(url).hostname or "").lower()
-    return host[4:] if host.startswith("www.") else host
+_dominio = host_de
+
+
+class FactCheck:
+    """Google Fact Check Tools: verificaciones ya publicadas. Opcional; si falla, no estorba."""
+
+    def __init__(self, settings: FactCheckSettings, *, transport: httpx.BaseTransport | None = None) -> None:
+        self._client = httpx.Client(
+            timeout=settings.timeout, transport=transport, trust_env=False,
+            headers={"X-Goog-Api-Key": settings.api_key},
+        )
+
+    def buscar(self, consulta: str) -> list[Resultado]:
+        try:
+            response = self._client.get(FACTCHECK_URL, params={
+                "query": consulta, "languageCode": "es", "pageSize": 10,
+            })
+            if not response.is_success:
+                logger.warning("Google Fact Check respondió HTTP %s; se sigue sin él", response.status_code)
+                return []
+            claims = response.json().get("claims") or []
+        except (httpx.HTTPError, ValueError, AttributeError):
+            logger.warning("Google Fact Check no respondió; se sigue sin él")
+            return []
+        resultados: list[Resultado] = []
+        for claim in claims if isinstance(claims, list) else []:
+            if not isinstance(claim, dict):
+                continue
+            afirmacion = re.sub(r"\s+", " ", str(claim.get("text") or "")).strip()
+            for review in claim.get("claimReview") or []:
+                if not isinstance(review, dict):
+                    continue
+                url = str(review.get("url") or "").strip()
+                if not url.startswith(("http://", "https://")) or not es_verificador_de_factcheck(url) or seccion_excluida(url):
+                    continue
+                calificacion = re.sub(r"\s+", " ", str(review.get("textualRating") or "")).strip()
+                extracto = f"Afirmación: {_recortar(afirmacion, 250)} · Calificación del verificador: {calificacion or 'sin calificación'}"
+                resultados.append(Resultado(
+                    n=0, titulo=_recortar(re.sub(r"\s+", " ", str(review.get("title") or afirmacion)).strip(), 200) or _dominio(url),
+                    url=url, dominio=_dominio(url), fecha=normalizar_fecha(review.get("reviewDate")),
+                    extracto=_recortar(extracto, EXTRACTO_MAX), tipo="verificador", origen="factcheck",
+                ))
+        return resultados
 
 
 class Buscador:
-    def __init__(self, settings: SearchSettings, *, transport: httpx.BaseTransport | None = None) -> None:
+    def __init__(
+        self, settings: SearchSettings, *, transport: httpx.BaseTransport | None = None,
+        factcheck: FactCheck | None = None,
+    ) -> None:
+        self.factcheck = factcheck
         self._client = httpx.Client(
             timeout=settings.timeout, transport=transport, trust_env=False,
             headers={"Authorization": f"Bearer {settings.api_key}"},
         )
 
     def buscar(self, consulta: str) -> list[Resultado]:
+        """Fact Check (si hay) y Tavily, sin repetidos por URL ni por (dominio, título), numerados 1..k."""
+        previos = self.factcheck.buscar(consulta) if self.factcheck else []
+        unidos, urls, titulos = [], set(), set()
+        for r in [*previos, *self._tavily(consulta)]:
+            clave = (r.dominio, r.titulo.lower())
+            if r.url in urls or clave in titulos:
+                continue
+            urls.add(r.url)
+            titulos.add(clave)
+            unidos.append(r)
+        return [replace(r, n=i) for i, r in enumerate(unidos, start=1)]
+
+    def _tavily(self, consulta: str) -> list[Resultado]:
         body = {
             "query": consulta, "search_depth": "basic", "max_results": MAX_RESULTADOS,
             "include_domains": SITIOS, "include_published_date": True,
@@ -140,7 +202,8 @@ class Buscador:
             if not isinstance(fila, dict):
                 continue
             url = str(fila.get("url") or "").strip()
-            if not url.startswith(("http://", "https://")) or url in vistas:
+            tipo = tipo_de(url)
+            if not url.startswith(("http://", "https://")) or url in vistas or tipo is None or seccion_excluida(url):
                 continue
             vistas.add(url)
             titulo = _recortar(re.sub(r"\s+", " ", str(fila.get("title") or "")).strip(), 200) or _dominio(url)
@@ -154,6 +217,7 @@ class Buscador:
                 url=url,
                 dominio=_dominio(url),
                 fecha=normalizar_fecha(fila.get("published_date")),
+                tipo=tipo,
                 extracto=_recortar(re.sub(r"\s+", " ", str(fila.get("content") or "")).strip(), EXTRACTO_MAX),
             ))
         return resultados[:MAX_RESULTADOS]
