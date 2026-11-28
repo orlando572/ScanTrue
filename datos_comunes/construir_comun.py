@@ -1,4 +1,4 @@
-"""Construye el conjunto común `datasets/comun_v1/` (docs/mejora_modelos/01_PLAN_COMUN.md §3).
+"""Construye el conjunto común `datasets/comun_v2/` (docs/mejora_modelos/01_PLAN_COMUN.md §3).
 
 Uso: bilstm/.venv/bin/python datos_comunes/construir_comun.py [--tope 400] [--sobrescribir]
 
@@ -26,10 +26,10 @@ from grupos import UnionFind, related_keys  # noqa: E402
 from modelo import TOKEN_PATTERN, tokenize  # noqa: E402
 from limpieza import PATRONES, PATRONES_PREVIOS, idioma_probable, limpiar, normalizar  # noqa: E402
 
-VERSION = "comun_v1.1"
+VERSION = "comun_v2.0"
 SEMILLA = 42
 ENTRADA = ROOT / "datasets/unificado/todos_los_textos_unicos.csv"
-SALIDA = ROOT / "datasets/comun_v1"
+SALIDA = ROOT / "datasets/comun_v2"
 MIN_TOKENS = 100
 MAX_FRAGMENTOS = 4
 FRACCION_CONGELADA = 0.15
@@ -40,6 +40,10 @@ PLIEGUES = {"F1": "v1", "F2": "fakedes", "F3": "polyglot"}
 PLIEGUE_DE_FUENTE = {fuente: pliegue for pliegue, fuente in PLIEGUES.items()}
 SATIRA = {"eldizque.com", "elruinaversal.com", "haynoticia.es", "lavozpopular.com",
           "elmundotoday.com"}
+# Sitios de sátira que no entran a entrenamiento ni validación: van enteros a `prueba_satira.csv`.
+SATIRA_RETENIDA = {"haynoticia.es", "elmundotoday.com"}
+# Muestra de artículos de sátira de USMSC (sin sitio) que se suma a la de v1 en el brazo B.
+MUESTRA_USMSC = 100
 REDES = {"facebook.com", "m.facebook.com", "twitter.com", "x.com", "whatsapp.com"}
 MAX_PAREJAS_POLITICA = 1000
 COLUMNAS = ("id_fragmento", "id_articulo", "grupo", "fuente", "dominio", "texto",
@@ -233,7 +237,29 @@ def preparar_articulo(fila: dict, fuente: str, ejemplos: dict | None, conteo: Co
             "etiqueta_falsa": 1 - int(fila["etiqueta_binaria"])}
 
 
-def construir(entrada: Path, salida: Path, tope: int) -> dict:
+def cambios_respecto(anterior: Path, archivos: dict[str, list[dict]]) -> dict:
+    """Cuántos fragmentos cambia la limpieza nueva frente a un conjunto anterior (mismos ids)."""
+    resultado = {"conjunto_anterior": str(anterior.name)}
+    csv.field_size_limit(sys.maxsize)
+    for nombre in ("fragmentos_desarrollo.csv", "fragmentos_prueba_congelada.csv"):
+        ruta = anterior / nombre
+        if not ruta.is_file():
+            continue
+        with ruta.open(encoding="utf-8", newline="") as stream:
+            viejos = {f["id_fragmento"]: f for f in csv.DictReader(stream)}
+        nuevos = {f["id_fragmento"]: f for f in archivos[nombre]}
+        comunes = viejos.keys() & nuevos.keys()
+        resultado[nombre] = {
+            "filas_anteriores": len(viejos), "filas_nuevas": len(nuevos), "ids_en_comun": len(comunes),
+            "ids_solo_anterior": len(viejos.keys() - nuevos.keys()),
+            "ids_solo_nuevo": len(nuevos.keys() - viejos.keys()),
+            "texto_cambiado": sum(viejos[i]["texto"] != nuevos[i]["texto"] for i in comunes),
+            "grupo_cambiado": sum(viejos[i]["grupo"] != nuevos[i]["grupo"] for i in comunes),
+            "pliegue_cambiado": sum(viejos[i]["pliegue"] != nuevos[i]["pliegue"] for i in comunes)}
+    return resultado
+
+
+def construir(entrada: Path, salida: Path, tope: int, anterior: Path | None = None) -> dict:
     filas = leer_unificado(entrada)
     ejemplos: dict = {}
     conteo_patrones: Counter = Counter()
@@ -270,6 +296,7 @@ def construir(entrada: Path, salida: Path, tope: int) -> dict:
     grupos, info_grupos = agrupar(todas)
     for articulo, grupo in zip(todas, grupos):
         articulo["grupo"] = grupo
+    usmsc_satira = candidatos_usmsc_satira(filas, todas, excluidas)
 
     # Fragmentos de los artículos principales y de FalleDesinfo.
     descartados_cortos = Counter()
@@ -318,18 +345,57 @@ def construir(entrada: Path, salida: Path, tope: int) -> dict:
     # Brazos de ablación: nunca filas de grupos de la prueba congelada.
     ablacion = {}
     retiradas_ablacion = Counter()
-    frag_satira = []
+    grupos_desarrollo = {f["grupo"] for f in desarrollo}
+    grupos_otros = {a["grupo"] for a in usmsc + politica}
+    # Sátira de v1: los sitios retenidos van a `prueba_satira.csv` (sin grupos compartidos con
+    # el desarrollo, la congelada ni otros brazos); el resto es el brazo `satira_v1`.
+    prueba_satira, entrenable = [], []
     for articulo in satira:
-        if articulo["grupo"] in congelados:
-            retiradas_ablacion["satira"] += 1
+        if articulo["dominio"] in SATIRA_RETENIDA:
+            prohibidos = congelados | grupos_desarrollo | grupos_otros
+            etiqueta = "prueba"
+        else:
+            prohibidos = congelados | grupos_desarrollo
+            etiqueta = "satira_v1"
+        if articulo["grupo"] in prohibidos:
+            retiradas_ablacion[etiqueta] += 1
             continue
+        (prueba_satira if etiqueta == "prueba" else entrenable).append(articulo)
+    grupos_prueba = {a["grupo"] for a in prueba_satira}
+    frag_prueba, frag_satira = [], []
+    for lista, destino, nombre, pliegue in ((prueba_satira, frag_prueba, "prueba_satira", "prueba_satira"),
+                                            (entrenable, frag_satira, "satira_v1", "ablacion")):
+        for articulo in lista:
+            if nombre == "satira_v1" and articulo["grupo"] in grupos_prueba:
+                retiradas_ablacion["satira_v1_con_grupo_de_prueba_satira"] += 1
+                continue
+            rng = np.random.default_rng(semilla_de(articulo["id_articulo"]))
+            trozos = fragmentar(articulo["titulo"], articulo["cuerpo"], rng, tope)
+            if not trozos:
+                retiradas_ablacion[f"{nombre}_corta"] += 1
+            for n, trozo in enumerate(trozos):
+                destino.append(fila_fragmento(articulo, n, trozo, 1.0 / len(trozos), pliegue))
+    ablacion["satira_v1"] = frag_satira
+    # Muestra de USMSC (semilla 42): solo artículos sin grupo en común con nada del conjunto.
+    # Se descartan también los grupos de v1 (retenidos o no) y los repetidos entre sí.
+    vistos = congelados | grupos_desarrollo | grupos_prueba | {a["grupo"] for a in entrenable}
+    elegibles = []
+    for articulo in sorted(usmsc_satira, key=lambda a: a["id_articulo"]):
+        if articulo["grupo"] in vistos:
+            retiradas_ablacion["satira_usmsc_repetida"] += 1
+            continue
+        vistos.add(articulo["grupo"])
         rng = np.random.default_rng(semilla_de(articulo["id_articulo"]))
-        trozos = fragmentar(articulo["titulo"], articulo["cuerpo"], rng, tope)
-        for n, trozo in enumerate(trozos):
-            frag_satira.append(fila_fragmento(articulo, n, trozo, 1.0 / len(trozos), "ablacion"))
+        trozos = fragmentar("", articulo["cuerpo"], rng, tope)
         if not trozos:
-            retiradas_ablacion["satira_corta"] += 1
-    ablacion["satira"] = frag_satira
+            retiradas_ablacion["satira_usmsc_corta"] += 1
+            continue
+        elegibles.append((articulo, trozos))
+    frag_usmsc = []
+    for articulo, trozos in muestrear(elegibles, MUESTRA_USMSC):
+        for n, trozo in enumerate(trozos):
+            frag_usmsc.append(fila_fragmento(articulo, n, trozo, 1.0 / len(trozos), "ablacion"))
+    ablacion["satira_usmsc"] = frag_usmsc
     for nombre, lista in (("usmsc", usmsc), ("politica", politica)):
         filas_brazo = []
         for articulo in lista:
@@ -343,7 +409,9 @@ def construir(entrada: Path, salida: Path, tope: int) -> dict:
     archivos = {
         "fragmentos_desarrollo.csv": desarrollo,
         "fragmentos_prueba_congelada.csv": congelada,
-        "ablacion_satira.csv": ablacion["satira"],
+        "ablacion_satira_v1.csv": ablacion["satira_v1"],
+        "ablacion_satira_usmsc.csv": ablacion["satira_usmsc"],
+        "prueba_satira.csv": frag_prueba,
         "ablacion_usmsc.csv": ablacion["usmsc"],
         "ablacion_politica.csv": ablacion["politica"],
     }
@@ -360,7 +428,10 @@ def construir(entrada: Path, salida: Path, tope: int) -> dict:
 
     manifiesto = construir_manifiesto(entrada, salida, tope, archivos, conteo_patrones, excluidas,
                                       descartados_cortos, info_grupos, factor_polyglot,
-                                      retiradas_ablacion, principales, satira, desarrollo)
+                                      retiradas_ablacion, principales, satira, desarrollo,
+                                      {"satira_usmsc_elegibles": len(elegibles),
+                                       **({"cambios_respecto_al_anterior": cambios_respecto(anterior, archivos)}
+                                          if anterior and anterior.is_dir() else {})})
     (salida / "manifest.json").write_text(json.dumps(manifiesto, ensure_ascii=False, indent=2), "utf-8")
     (salida / "REPORTE.md").write_text(reporte(manifiesto, ejemplos, desarrollo), "utf-8")
     return manifiesto
@@ -397,6 +468,39 @@ def parejas_politica(filas: list[dict]) -> list[dict]:
     return salida
 
 
+def muestrear(elegibles: list, n: int) -> list:
+    """`n` elementos al azar con la semilla común; mismo resultado para la misma lista."""
+    orden = np.random.default_rng(SEMILLA).permutation(len(elegibles))
+    return [elegibles[i] for i in sorted(orden[:n])]
+
+
+def candidatos_usmsc_satira(filas: list[dict], todas: list[dict], excluidas: Counter) -> list[dict]:
+    """Artículos de sátira de USMSC en español y sin grupo en común con nada de `todas`.
+
+    Se agrupa `todas` + sátira por separado para no mover los grupos (ni la prueba congelada,
+    que se sortea por grupo): la sátira solo se compara, no se mezcla con los grupos existentes."""
+    nuevos = []
+    for fila in filas:
+        if fila["dataset_principal"] == "usmsc_edds" and fila["tipo_tarea"] == "satira":
+            texto, _ = limpiar(fila["texto"])
+            if idioma_probable(texto) != "es":
+                excluidas["no_espanol:usmsc_satira"] += 1
+                continue
+            nuevos.append({"id": fila["id"], "id_articulo": fila["id"], "titulo": "", "cuerpo": texto,
+                           "texto": texto, "titulo_original": "", "url": "", "fuente": "usmsc_satira",
+                           "dominio": "", "etiqueta_falsa": 1})
+    grupos, _ = agrupar(todas + nuevos)
+    existentes = set(grupos[:len(todas)])
+    salida = []
+    for articulo, grupo in zip(nuevos, grupos[len(todas):]):
+        if grupo in existentes:
+            excluidas["usmsc_satira_repetida_en_el_conjunto"] += 1
+            continue
+        articulo["grupo"] = grupo
+        salida.append(articulo)
+    return salida
+
+
 def escribir_csv(path: Path, filas: list[dict]) -> None:
     with path.open("w", encoding="utf-8", newline="") as stream:
         escritor = csv.DictWriter(stream, fieldnames=COLUMNAS, extrasaction="ignore")
@@ -419,7 +523,7 @@ def conteos(lista: list[dict]) -> dict:
 
 
 def construir_manifiesto(entrada, salida, tope, archivos, conteo_patrones, excluidas, cortos,
-                         info_grupos, factor, retiradas, principales, satira, desarrollo) -> dict:
+                         info_grupos, factor, retiradas, principales, satira, desarrollo, extra=None) -> dict:
     por_patron = defaultdict(dict)
     for (nombre, fuente, clase), n in sorted(conteo_patrones.items()):
         por_patron[nombre][f"{fuente}/{('real', 'falsa')[clase]}"] = n
@@ -436,17 +540,20 @@ def construir_manifiesto(entrada, salida, tope, archivos, conteo_patrones, exclu
                        "max_fragmentos_por_articulo": MAX_FRAGMENTOS,
                        "fraccion_congelada": FRACCION_CONGELADA,
                        "tokenizador": "bilstm/modelo.py:tokenize",
-                       "factor_peso_polyglot": factor, "max_parejas_politica": MAX_PAREJAS_POLITICA},
+                       "factor_peso_polyglot": factor, "max_parejas_politica": MAX_PAREJAS_POLITICA,
+                       "muestra_usmsc_satira": MUESTRA_USMSC},
         "etiqueta": {"columna": "etiqueta_falsa", "real": 0, "falsa": 1},
         "pliegues": {p: {"valida": f, "entrena": [x for x in FUENTES_PRINCIPALES if x != f]}
                      for p, f in PLIEGUES.items()},
-        "dominios_satira": sorted(SATIRA), "dominios_redes": sorted(REDES),
+        "dominios_satira": sorted(SATIRA), "dominios_satira_retenidos": sorted(SATIRA_RETENIDA),
+        "dominios_redes": sorted(REDES),
         "patrones_limpieza": [{"nombre": n, "regex": p.pattern} for n, p, _ in PATRONES_PREVIOS + PATRONES] +
                              [{"nombre": "comillas_escapadas", "regex": "['\"]{2,} -> \""},
                               {"nombre": "parrafos_pegados", "regex": "minúscula{3}+Mayúscula | [.!?]+Mayúscula"}],
         "filas_cambiadas_por_patron": por_patron,
         "excluidas": dict(excluidas),
         "articulos_principales": len(principales), "articulos_satira_v1": len(satira),
+        **(extra or {}),
         "articulos_menos_de_100_tokens": {f"{f}/{('real', 'falsa')[c]}": n for (f, c), n in sorted(cortos.items())},
         "grupos": {**info_grupos, "grupos_del_desarrollo_en_varias_fuentes":
                    sum(len(v) > 1 for v in grupos_multi_fuente.values())},
@@ -479,7 +586,9 @@ def reporte(m: dict, ejemplos: dict, desarrollo: list[dict]) -> str:
                f"`{json.dumps(m['articulos_menos_de_100_tokens'], ensure_ascii=False)}`",
                f"- Filas de ablación retiradas por compartir grupo con la prueba congelada: "
                f"`{json.dumps(m['ablacion_retiradas_por_grupo_congelado'])}`",
-               f"- Grupos: `{json.dumps(m['grupos'])}`", "",
+               f"- Grupos: `{json.dumps(m['grupos'])}`",
+               f"- Cambios respecto al conjunto anterior (limpieza nueva): "
+               f"`{json.dumps(m.get('cambios_respecto_al_anterior', {}), ensure_ascii=False)}`", "",
                "## Limpieza: filas cambiadas por patrón", "",
                "| Patrón | Fuente/clase: filas |", "| --- | --- |"]
     for nombre, por in m["filas_cambiadas_por_patron"].items():
@@ -499,7 +608,10 @@ def reporte(m: dict, ejemplos: dict, desarrollo: list[dict]) -> str:
                "medio sigue presente; el pliegue F3 se informa, pero no decide solo.",
                "- Las filas de `ablacion_usmsc.csv` y `ablacion_politica.csv` no se fragmentan: son textos cortos "
                "(< 100 tokens) y entran tal cual, con peso 1 por fila.",
-               "- `ablacion_satira.csv` lleva `fuente = v1`: el cargador la quita del entrenamiento del pliegue F1.",
+               "- `ablacion_satira_v1.csv` lleva `fuente = v1`: el cargador la quita del entrenamiento del pliegue F1. "
+               "`ablacion_satira_usmsc.csv` (`fuente = usmsc_satira`, sin sitio) se suma a la anterior en la variante B.",
+               "- `prueba_satira.csv` (haynoticia.es y elmundotoday.com enteros) nunca entra a entrenamiento ni validación: "
+               "solo mide el recall de «falsa» con sátira de sitios no vistos.",
                ""]
     return "\n".join(lineas)
 
@@ -509,11 +621,13 @@ def main() -> None:
     parser.add_argument("--entrada", type=Path, default=ENTRADA)
     parser.add_argument("--salida", type=Path, default=SALIDA)
     parser.add_argument("--tope", type=int, default=400)
+    parser.add_argument("--anterior", type=Path, default=ROOT / "datasets/comun_v1",
+                        help="conjunto anterior, para contar fragmentos cuyo texto cambió")
     parser.add_argument("--sobrescribir", action="store_true")
     args = parser.parse_args()
     if args.salida.exists() and any(args.salida.iterdir()) and not args.sobrescribir:
         raise FileExistsError(f"{args.salida} ya tiene archivos; usa --sobrescribir")
-    m = construir(args.entrada, args.salida, args.tope)
+    m = construir(args.entrada, args.salida, args.tope, args.anterior)
     print(json.dumps({k: m[k] for k in ("archivos", "excluidas", "articulos_menos_de_100_tokens",
                                          "grupos", "parametros")}, ensure_ascii=False, indent=2))
 
