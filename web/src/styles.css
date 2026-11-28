@@ -318,6 +318,14 @@ a.source:hover { text-decoration: underline; text-underline-offset: 3px; }
 .stance--confirma { --tag: var(--color-real); }
 .stance--desmiente { --tag: var(--color-false); }
 .stance--matiza { --tag: #ffb21e; }
+.stance--no_relacionada { --tag: var(--color-muted); }
+.stype--verificador { --tag: var(--color-blue); }
+.stype--agencia { --tag: var(--color-violet); }
+.stype--oficial { --tag: var(--color-acid); }
+.source-group { margin-top: 14px; }
+.source-group--compact { opacity: .75; }
+.source-group--compact .sources { gap: 6px; }
+.source-group--compact .sources li { font-size: 13px; }
 .detail-criteria--models { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sources { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
 .sources li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; font-size: 14px; overflow-wrap: anywhere; }

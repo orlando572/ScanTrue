@@ -44,6 +44,14 @@ const STANCES = {
   confirma: 'Confirma',
   desmiente: 'Desmiente',
   matiza: 'Matiza',
+  no_relacionada: 'No relacionada',
+};
+
+const SOURCE_TYPES = {
+  verificador: 'Verificador',
+  agencia: 'Agencia',
+  oficial: 'Oficial',
+  medio: 'Medio',
 };
 
 // Estados del servicio: no son resultados.
@@ -76,7 +84,7 @@ function sourceDate(value) {
 }
 
 function presentSource(item, index) {
-  if (typeof item === 'string') return text(item) ? { id: index + 1, text: item.trim(), url: httpUrl(item), domain: null, date: null, stance: null, quote: null } : null;
+  if (typeof item === 'string') return text(item) ? { id: index + 1, text: item.trim(), url: httpUrl(item), domain: null, date: null, stance: null, quote: null, type: null, factcheck: false, original: false } : null;
   const url = httpUrl(item?.url);
   const label = text(item?.titulo) ?? text(item?.texto) ?? url;
   if (!label) return null;
@@ -89,13 +97,28 @@ function presentSource(item, index) {
     date: sourceDate(item?.fecha),
     stance: stance ? { key: item.postura, label: stance } : null,
     quote: text(item?.extracto),
+    type: SOURCE_TYPES[item?.tipo] ? { key: item.tipo, label: SOURCE_TYPES[item.tipo] } : null,
+    factcheck: item?.origen === 'factcheck',
+    original: item?.original === true,
   };
+}
+
+// Fuentes agrupadas: la nota original nunca cuenta; las no relacionadas se muestran aparte.
+// Los registros viejos (sin tipo ni original) quedan todos en «decisive».
+export function groupSources(sources) {
+  const groups = { decisive: [], unrelated: [], original: [] };
+  sources.forEach((source) => {
+    if (source.original) groups.original.push(source);
+    else if (source.stance?.key === 'no_relacionada') groups.unrelated.push(source);
+    else groups.decisive.push(source);
+  });
+  return groups;
 }
 
 // Tercer criterio: la comprobación con fuentes externas.
 export function presentVerification(verification) {
   if (!verification) {
-    return { state: 'none', key: null, label: 'Sin verificar', icon: null, tone: null, phrase: null, explanation: null, note: null, summary: null, sources: [] };
+    return { state: 'none', key: null, label: 'Sin verificar', icon: null, tone: null, phrase: null, explanation: null, note: null, summary: null, sources: [], groups: groupSources([]) };
   }
   const key = verification.estado === 'completada' ? verdictKey(verification.conclusion) : null;
   const verdict = key ? VERDICTS[key] : null;
@@ -113,6 +136,7 @@ export function presentVerification(verification) {
     note: verdict ? null : failed ? null : WORKING_NOTE,
     summary: verdict ? summary : null,
     sources,
+    groups: groupSources(sources),
   };
 }
 

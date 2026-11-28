@@ -117,6 +117,34 @@ test('las fuentes llevan dominio, fecha y postura, y solo enlazan direcciones ht
   assert.equal(other.stance, null);
 });
 
+test('las fuentes nuevas se agrupan y llevan tipo y origen', () => {
+  const view = presentVerification({
+    estado: 'completada', conclusion: 'verdadera',
+    fuentes: [
+      { id: 1, titulo: 'Verif', url: 'https://v.example/a', tipo: 'verificador', origen: 'factcheck', postura: 'confirma', original: false },
+      { id: 2, titulo: 'Otra', url: 'https://m.example/b', tipo: 'medio', origen: 'busqueda', postura: 'no_relacionada' },
+      { id: 3, titulo: 'La nota', url: 'https://n.example/c', tipo: 'medio', postura: 'confirma', original: true },
+      { id: 4, titulo: 'Oficial', tipo: 'raro', postura: 'matiza' },
+    ],
+  });
+  assert.deepEqual(view.groups.decisive.map((s) => s.id), [1, 4]);
+  assert.deepEqual(view.groups.unrelated.map((s) => s.id), [2]);
+  assert.deepEqual(view.groups.original.map((s) => s.id), [3]);
+  assert.deepEqual(view.groups.decisive[0].type, { key: 'verificador', label: 'Verificador' });
+  assert.equal(view.groups.decisive[0].factcheck, true);
+  assert.equal(view.groups.decisive[1].type, null);
+  assert.equal(view.groups.unrelated[0].stance.label, 'No relacionada');
+  assert.equal(view.sources.length, 4);
+});
+
+test('los registros viejos sin tipo ni original quedan en «usadas para decidir»', () => {
+  const view = presentVerification(DONE);
+  assert.equal(view.groups.decisive.length, 3);
+  assert.equal(view.groups.unrelated.length, 0);
+  assert.equal(view.groups.original.length, 0);
+  assert.ok(view.sources.every((s) => s.type === null && s.factcheck === false && s.original === false));
+});
+
 test('la línea de discrepancia solo sale cuando las fuentes contradicen a los modelos', () => {
   const analysis = (probabilidad, conclusion, estado = 'completada') => presentAnalysis({
     ...item, probabilidad_falsa: probabilidad, verificacion_web: { estado, conclusion },
