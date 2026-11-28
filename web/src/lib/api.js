@@ -146,6 +146,12 @@ export async function sendVote(analysisId, agree, { signal } = {}) {
   return data?.de_acuerdo;
 }
 
+// Palabras resaltadas: cuánto empuja cada palabra el resultado hacia «falso» o «verdadero».
+// Se piden al pulsar el botón (los modelos recalculan unos 200 textos, ~1 s con GPU), con sesión de invitado.
+export function getHighlight(analysisId, { signal } = {}) {
+  return guestRequest(`/analisis/${analysisId}/resaltado`, { timeout: 60_000, signal });
+}
+
 // ── Sesión del administrador ──────────────────────────────────────
 
 export function getSession() {
