@@ -1,9 +1,11 @@
 """Caso de uso de análisis de texto con los modelos disponibles."""
 
 import logging
+from hashlib import sha256
 from dataclasses import dataclass, field
 from itertools import islice
 from typing import Protocol
+from uuid import UUID
 
 from bilstm.modelo import TOKEN_PATTERN, tokenize as word_tokenize
 from backend.models.bilstm import BilstmPredictor
@@ -14,6 +16,7 @@ from backend.schemas.analysis import (
     AnalysisRequest,
     AnalysisResponse,
     AppliedWeights,
+    CachedAnalysis,
     ModelResult,
     UnifiedResult,
 )
@@ -22,6 +25,7 @@ MIN_INPUT_TOKENS = 100
 MAX_ORIGINAL_CHARS = 20_000
 logger = logging.getLogger(__name__)
 MODEL_NAMES = {"bilstm": "BiLSTM", "mbert": "BETO"}
+ANALYSIS_NOTE = "Las probabilidades son salidas experimentales de clasificadores; no verifican hechos."
 
 
 class InvalidAnalysisInput(ValueError):
@@ -49,6 +53,12 @@ class AnalysisOutcome:
     fragments: list[str] | None = None
     # Prefijo del texto que leyó cada modelo: cada uno recorta por su cuenta.
     model_texts: dict[str, str] = field(default_factory=dict)
+    # (huella de la entrada, huella de los modelos) con que se puede reutilizar este resultado;
+    # None si algún modelo desplegado no respondió (un resultado parcial no se reutiliza).
+    cache_key: tuple[str, str] | None = None
+    desde_cache: bool = False
+    # Análisis guardado del que salió el resultado (solo si vino de la caché).
+    cache_de: UUID | None = None
 
 
 def clean_fragments(fragments: list[str] | None, text: str) -> list[str] | None:
@@ -78,6 +88,52 @@ class AnalysisService:
         self.mbert_text_policy = mbert_text_policy
         # Por defecto, la combinación versionada en datasets/combinacion_produccion/.
         self.combination = combination or Combination.load()
+
+    def models_fingerprint(self) -> str | None:
+        """Versiones activas de los modelos y de la combinación; cambia al activar otra.
+
+        None si algún modelo desplegado no declara su versión: sin ella no se puede invalidar.
+        """
+        parts = []
+        for name, predictor in (("bilstm", self.predictor), ("mbert", self.mbert_predictor)):
+            version = None if predictor is None else getattr(predictor, "version", None)
+            if predictor is not None and not version:
+                return None
+            parts.append(f"{name}={version or '-'}")
+        parts.append(f"combinacion={self.combination.version}")
+        return ";".join(parts)
+
+    def cache_key(self, payload: AnalysisRequest) -> tuple[str, str] | None:
+        """Clave de la caché: huella del texto limpio + huella de los modelos activos."""
+        text = clean_news_text(payload.texto)
+        models = self.models_fingerprint()
+        if not text or models is None:
+            return None
+        return sha256(text.encode("utf-8")).hexdigest(), models
+
+    def outcome_from_cache(self, payload: AnalysisRequest, cached: CachedAnalysis) -> AnalysisOutcome:
+        """El resultado guardado como si se acabara de analizar; no corre ningún modelo."""
+        text = clean_news_text(payload.texto)
+        used = cached.resultado_unificado.modelos_utilizados
+        response = AnalysisResponse(
+            resultados={
+                name: cached.resultados.get(name) or ModelResult(
+                    modelo=name, estado="no_disponible",
+                    error=f"{MODEL_NAMES[name]} no está desplegado en este momento.",
+                )
+                for name in ("bilstm", "mbert")
+            },
+            resultado_unificado=cached.resultado_unificado,
+            comparacion=cached.comparacion,
+            nota=ANALYSIS_NOTE,
+        )
+        return AnalysisOutcome(
+            response=response, text=cached.text, truncated=cached.truncated,
+            original_text=text[:MAX_ORIGINAL_CHARS],
+            fragments=clean_fragments(payload.fragmentos, text),
+            model_texts={k: v for k, v in cached.model_texts.items() if k in used},
+            cache_key=self.cache_key(payload), desde_cache=True, cache_de=cached.id,
+        )
 
     def _bilstm_prefix(self, text: str) -> tuple[str, bool]:
         matches = list(islice(TOKEN_PATTERN.finditer(text), self.predictor.max_len + 1))
@@ -227,8 +283,15 @@ class AnalysisService:
                 version_combinacion=self.combination.version,
             ),
             comparacion=comparison,
-            nota="Las probabilidades son salidas experimentales de clasificadores; no verifican hechos.",
+            nota=ANALYSIS_NOTE,
         )
+        # Solo se reutiliza un resultado completo: todos los modelos desplegados respondieron.
+        deployed = [
+            name for name, predictor in (("bilstm", self.predictor), ("mbert", self.mbert_predictor))
+            if predictor is not None
+        ]
+        complete = all(results[name].estado == "ok" for name in deployed)
+        cache_key = self.cache_key(payload) if complete else None
         return AnalysisOutcome(
             response=response, text=model_input, truncated=truncated,
             original_text=text[:MAX_ORIGINAL_CHARS],
@@ -237,4 +300,5 @@ class AnalysisService:
                 name: value for name, value in model_texts.items()
                 if results[name].estado == "ok"
             },
+            cache_key=cache_key,
         )
