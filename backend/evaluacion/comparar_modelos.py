@@ -28,7 +28,8 @@ CASOS = AQUI / "casos_ligera.json"
 SALIDA = AQUI / "resultados"
 BUSQUEDAS = SALIDA / "busquedas.json"
 COMPARACION = SALIDA / "comparacion.json"
-MODELOS = ["glm", "gemini", "groq", "openrouter", "mistral"]
+# Mistral queda fuera: su API no tiene plan gratuito (siempre responde 402).
+MODELOS = ["glm", "gemini", "groq", "openrouter"]
 PAUSA = 4.0
 TIMEOUT = 60.0
 NO_DISPONIBLE = ("HTTP 402", "HTTP 404", "no_autorizado")
@@ -110,6 +111,7 @@ def informe_md(casos: list[dict], corridas: dict, busquedas: dict) -> str:
     res = resumen(casos, corridas)
     L = ["# Comparación de modelos (verificación ligera)", "",
          f"{len(casos)} casos, una búsqueda Tavily por caso. Acierto = veredicto igual al esperado.", "",
+         "Mistral se excluyó de la comparación por no tener API gratuita (responde 402).", "",
          "## Resumen por modelo", "",
          "| Proveedor | Modelo | Aciertos | Verdaderas | Falsas | Engañosas | No comp. | Falso «verdadera» (sobre falsas) | Falso «falsa» (sobre verdaderas) | Tiempo medio (s) | JSON válido 1.er intento | Errores |",
          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
