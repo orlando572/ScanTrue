@@ -9,7 +9,7 @@ export { formatDate, presentResultLevel };
 export const CRITERIA = {
   bilstm: { name: 'BiLSTM', color: 'var(--color-acid)', role: 'Red recurrente: lee el texto palabra por palabra.' },
   mbert: { name: 'BETO', color: 'var(--color-violet)', role: 'Transformer en español: lee el texto en contexto.' },
-  web: { name: 'Comprobación con fuentes', color: 'var(--color-blue)', role: 'Busca la noticia en fuentes de internet.' },
+  web: { name: 'Fuentes de internet', color: 'var(--color-blue)', role: 'Busca la noticia en fuentes de internet.' },
 };
 
 const AGREEMENT = {
@@ -27,10 +27,10 @@ const CHAIN = {
 
 // Lo que comprobó la verificación con fuentes. Los valores viejos del backend se traducen.
 const VERDICTS = {
-  verdadera: { label: 'Verdadera', icon: '✅', tone: 'very-low', phrase: 'Fuentes confiables confirman lo principal de esta noticia.' },
-  falsa: { label: 'Falsa', icon: '❌', tone: 'very-high', phrase: 'Fuentes confiables desmienten esta noticia.' },
-  enganosa: { label: 'Engañosa', icon: '⚠️', tone: 'middle', phrase: 'Tiene algo de cierto, pero está exagerada o fuera de contexto.' },
-  no_comprobada: { label: 'No se pudo comprobar', icon: '⚪', tone: 'none', phrase: 'Buscamos y no encontramos información suficiente. Esto no significa que sea falsa.' },
+  verdadera: { label: 'Verdadera', icon: 'check', tone: 'very-low', phrase: 'Fuentes confiables confirman lo principal de esta noticia.' },
+  falsa: { label: 'Falsa', icon: 'cross', tone: 'very-high', phrase: 'Fuentes confiables desmienten esta noticia.' },
+  enganosa: { label: 'Engañosa', icon: 'alert', tone: 'middle', phrase: 'Tiene algo de cierto, pero está exagerada o fuera de contexto.' },
+  no_comprobada: { label: 'No se pudo comprobar', icon: 'question', tone: 'none', phrase: 'Buscamos y no encontramos información suficiente. Esto no significa que sea falsa.' },
 };
 const LEGACY_VERDICTS = {
   respaldada: 'verdadera',

@@ -94,7 +94,7 @@ export function WebPanel({ verification, footer = null, simple = false }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <CriterionIcon name="web" />
         <div style={{ minWidth: 0, flex: 1 }}>
-          <h3 className="h-panel" style={{ margin: 0, color }}>Comprobación con fuentes</h3>
+          <h3 className="h-panel" style={{ margin: 0, color }}>{CRITERIA.web.name}</h3>
           <span className="label">{simple ? ROLES.web : 'Tercer criterio'}</span>
         </div>
       </div>
@@ -110,7 +110,7 @@ export function WebPanel({ verification, footer = null, simple = false }) {
       ) : done ? (
         <>
           <p className={`verify-state tone-${verification.tone}`}>
-            <span aria-hidden="true">{verification.icon}</span> {verification.label}
+            <Icon name={verification.icon} /><span>{verification.label}</span>
           </p>
           <p className="verify-phrase">{verification.phrase}</p>
           {verification.explanation && <p className="muted" style={{ margin: '8px 0 0' }}>{verification.explanation}</p>}
