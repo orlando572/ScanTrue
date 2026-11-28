@@ -10,7 +10,7 @@ Todos sensibles a mayúsculas. Los nombres que son palabras comunes (Gestión, C
 |---|---|
 | `medio_dominio` | Dominios de medios sin protocolo (`elcomercio.pe/...`, `rpp.pe`, `cnnespanol.cnn.com`…) |
 | `firma_redaccion` | «Redacción Perú21», «Por Redacción …», «Equipo de Redacción …», «Escrito por Nombre Apellido» (solo al inicio o tras un punto) |
-| `pie_credito` | «Fuente: <medio>», «Tomado de», «Publicado originalmente en», «Vía», «Copyright ©», «Todos los derechos reservados», «Fuente: Nombre» al final |
+| `pie_credito` | «Fuente: <medio>», «Tomado de», «Publicado originalmente en», «Vía», «Copyright ©», «Todos los derechos reservados» |
 | `medio_nombre` | Nombres inequívocos en cualquier lugar: RPP (Noticias), Infobae, Perú21, Latina Noticias, Exitosa Noticias, América Noticias, Willax, Agencia Andina, BBC Mundo, CNN en Español, Radio Sputnik, HispanTV, teleSUR, «Diario Correo/Ojo/Expreso/Gestión/Trome/Uno» |
 | `medio_atribucion` | Nombre de medio tras «según», «de acuerdo con», «informó», «publicó», «el diario/portal/canal…», «la revista/agencia/cadena…», «en una entrevista para»; y marcas fuertes (CNN, BBC, RT, Sputnik, Telemundo, El País, Clarín…) tras «a/en/para/vía» |
 | `medio_marco` | `(El Comercio)`, `Gestión - …` al inicio, `… | Trome` o `… Correo` como cierre |
