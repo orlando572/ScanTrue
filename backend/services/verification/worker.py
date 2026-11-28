@@ -30,6 +30,8 @@ RESERVATION_MARGIN_SECONDS = 150
 RETRY_WAITS = (60, 300, 900)
 SWEEP_EVERY_SECONDS = 60
 
+# Versión del prompt de la verificación: solo se copian resultados hechos con esta versión.
+PROMPT_VERSION = "ligera-v5"
 PLACEHOLDER_MODEL = "prueba-fase-2"
 
 
@@ -47,7 +49,7 @@ class QueueRepository(Protocol):
     def enqueue_verification(self, analysis_id: UUID) -> bool: ...
     def enqueue_pending_verifications(self, since, limit: int = 100) -> int: ...
     def claim_verification(self, max_attempts: int, reservation_seconds: int) -> UUID | None: ...
-    def copy_verification(self, analysis_id: UUID) -> bool: ...
+    def copy_verification(self, analysis_id: UUID, prompt_version: str) -> bool: ...
     def complete_verification(
         self, analysis_id: UUID, *, conclusion: str, summary: str | None, claims: list,
         sources: list, model: str | None, prompt_version: str | None,
@@ -129,7 +131,7 @@ class VerificationWorker:
             return False
         try:
             # Paso 0: si el mismo texto ya tiene una verificación vigente, se reutiliza.
-            if self.repository.copy_verification(analysis_id):
+            if self.repository.copy_verification(analysis_id, PROMPT_VERSION):
                 return True
             outcome = self.process(analysis_id)
             saved = self.repository.complete_verification(

@@ -15,7 +15,7 @@ from backend.services.llm_client import LlmClient, LlmInvalidResponse, LlmUnavai
 from backend.services.verification import verificador as ver
 from backend.services.verification.busqueda import BusquedaError, Buscador, FactCheck, Resultado, armar_consulta, armar_consulta_corta
 from backend.services.verification.proveedores import PRESETS
-from backend.services.verification.sitios import SITIOS, seccion_excluida, tipo_de
+from backend.services.verification.sitios import SITIOS, dominio_base, es_listado, seccion_excluida, tipo_de
 from backend.services.verification.worker import VerificationSettings, VerificationWorker
 
 NOTICIA = "El gobierno anunció que el sol subirá el 50 % mañana. Los economistas lo desmienten."
@@ -120,7 +120,7 @@ class BuscadorTests(unittest.TestCase):
         self.assertEqual(str(pedido.url), "https://api.tavily.com/search")
         self.assertEqual(pedido.headers["authorization"], "Bearer tvly-x")
         cuerpo = json.loads(pedido.content)
-        self.assertEqual((cuerpo["query"], cuerpo["search_depth"], cuerpo["max_results"]), ("consulta", "basic", 10))
+        self.assertEqual((cuerpo["query"], cuerpo["search_depth"], cuerpo["max_results"]), ("consulta", "basic", 20))
         self.assertEqual(cuerpo["include_domains"], SITIOS)
         self.assertEqual(len(SITIOS), 14)
         self.assertEqual([r.dominio for r in resultados], ["rpp.pe", "andina.pe"])
@@ -161,13 +161,13 @@ class VerificadorTests(unittest.TestCase):
         v, pedidos = self.verificador([], tavily={"results": []})
         out = v(uuid4())
         self.assertEqual((out.conclusion, out.claims, out.sources, out.model), ("no_comprobada", [], [], None))
-        self.assertEqual(out.prompt_version, "ligera-v4")
+        self.assertEqual(out.prompt_version, "ligera-v5")
         self.assertEqual(pedidos, [])
 
     def test_json_valido_se_guarda(self):
         v, pedidos = self.verificador([VALIDO])
         out = v(uuid4())
-        self.assertEqual((out.conclusion, out.prompt_version, out.model), ("falsa", "ligera-v4", "groq/m"))
+        self.assertEqual((out.conclusion, out.prompt_version, out.model), ("falsa", "ligera-v5", "groq/m"))
         self.assertEqual(out.claims, [])
         self.assertEqual(out.summary, VALIDO["explicacion"])
         self.assertEqual(out.sources, [
@@ -275,11 +275,47 @@ class SitiosTests(unittest.TestCase):
         for url in ("/publirreportaje/", "/entretenimiento/", "/farandula/", "/columnistas/"):
             self.assertTrue(seccion_excluida("https://rpp.pe" + url + "a"))
 
+    def test_paginas_indice_y_de_busqueda_se_descartan(self):
+        listados = [
+            "https://elcomercio.pe/archivo/todas/2026-11-27",
+            "https://www.gob.pe/en/busquedas?contenido%5B%5D=noticias&institucion=irtp",
+            "https://rpp.pe/tag/lluvias", "https://rpp.pe/tags/lluvias/", "https://rpp.pe/etiqueta/sol", "https://rpp.pe/autor/juan",
+            "https://rpp.pe/author/juan", "https://rpp.pe/buscar", "https://gob.pe/busqueda", "https://gob.pe/search",
+            "https://rpp.pe/seccion/peru", "https://rpp.pe/peru?q=sol", "https://rpp.pe/x?s=sol", "https://rpp.pe/x?query=sol",
+            "https://www.gob.pe/institucion/irtp/noticias", "https://www.gob.pe/institucion/irtp/noticias/",
+            "https://busquedas.elperuano.pe/normaslegales",
+        ]
+        for url in listados:
+            self.assertTrue(es_listado(url), url)
+        notas = ["https://elcomercio.pe/peru/lluvias-en-piura-noticia/", "https://www.gob.pe/institucion/irtp/noticias/1234-documental",
+                 "https://rpp.pe/peru/actualidad/sol-estable-noticia-1"]
+        for url in notas:
+            self.assertFalse(es_listado(url), url)
+        payload = tavily(*[("L%d" % i, u, "c") for i, u in enumerate(listados)], ("Nota", notas[0], "c"))
+        self.assertEqual([r.titulo for r in buscador_con(payload).buscar("q")], ["Nota"])
+
+    def test_maximo_dos_por_sitio_en_orden_de_tavily_y_diez_en_total(self):
+        filas = [(f"E{i}", f"https://elcomercio.pe/n/{i}", "c") for i in range(5)] + \
+                [(f"R{i}", f"https://www.rpp.pe/n/{i}", "c") for i in range(3)] + \
+                [(f"A{i}", f"https://andina.pe/n/{i}", "c") for i in range(2)] + \
+                [(f"{d}", f"https://{d}/n", "c") for d in ("gestion.pe", "bbc.com", "efe.com", "afp.com", "gob.pe", "elperuano.pe", "maldita.es")]
+        res = buscador_con(tavily(*filas)).buscar("q")
+        self.assertEqual([r.titulo for r in res][:6], ["E0", "E1", "R0", "R1", "A0", "A1"])
+        self.assertEqual(len(res), 10)
+        self.assertEqual(dominio_base("https://verifica.efe.com/x"), "efe.com")
+
+    def test_fact_check_no_cuenta_para_el_tope_por_sitio(self):
+        fc = {"claims": [{"text": "x", "claimReview": [
+            {"url": f"https://maldita.es/{i}", "title": f"F{i}", "textualRating": "Falso"} for i in range(3)]}]}
+        tv = tavily(*[(f"M{i}", f"https://maldita.es/t{i}", "c") for i in range(4)])
+        res = buscador_fc(tv, fc).buscar("El sol subirá mañana")
+        self.assertEqual([r.origen for r in res], ["factcheck"] * 3 + ["busqueda"] * 2)
+
     def test_tavily_pide_diez_resultados_y_los_14_sitios(self):
         vistos = []
         buscador_con({"results": []}, capturar=vistos).buscar("q")
         cuerpo = json.loads(vistos[0].content)
-        self.assertEqual((cuerpo["max_results"], cuerpo["include_domains"]), (10, SITIOS))
+        self.assertEqual((cuerpo["max_results"], cuerpo["include_domains"]), (20, SITIOS))
 
 
 class FactCheckTests(unittest.TestCase):
@@ -543,6 +579,62 @@ class ProveedoresTests(unittest.TestCase):
             self.assertIsInstance(ver.build_verifier(Repo()), ver.Verificador)
 
 
+class CopiaPorVersionTests(unittest.TestCase):
+    def repo(self, handler):
+        from backend.repositories.supabase import SupabaseRepository
+        repositorio = SupabaseRepository.__new__(SupabaseRepository)
+        repositorio.calls = []
+
+        def request(method, path, **kwargs):
+            repositorio.calls.append((method, path, kwargs.get("body")))
+            return handler()
+
+        repositorio._request = request
+        return repositorio
+
+    def test_el_repositorio_pasa_la_version_y_tolera_la_migracion_ausente(self):
+        from backend.repositories.supabase import SupabaseDataError
+        ident = uuid4()
+        repo = self.repo(lambda: True)
+        self.assertTrue(repo.copy_verification(ident, "ligera-v5"))
+        self.assertEqual(repo.calls[0], ("POST", "rpc/copiar_verificacion_web", {"p_analisis_id": str(ident), "p_version": "ligera-v5"}))
+
+        def sin_migracion():
+            raise SupabaseDataError(404)
+
+        with self.assertLogs("backend.repositories.supabase", "WARNING"):
+            self.assertFalse(self.repo(sin_migracion).copy_verification(ident, "ligera-v5"))
+
+        def caido():
+            raise SupabaseDataError(500)
+
+        with self.assertRaises(SupabaseDataError):
+            self.repo(caido).copy_verification(ident, "ligera-v5")
+
+    def test_el_trabajador_copia_con_la_version_actual(self):
+        vistas = []
+        ident = uuid4()
+
+        class Cola:
+            def claim_verification(self, *_):
+                return ident
+
+            def copy_verification(self, _id, version):
+                vistas.append(version)
+                return True
+
+        VerificationWorker(Cola(), VerificationSettings(True, 3, None), process=None).process_one()
+        self.assertEqual(vistas, ["ligera-v5"])
+
+    def test_migracion_013_cambia_la_firma_y_filtra_por_version(self):
+        from pathlib import Path
+        sql = (Path(__file__).parents[1] / "db" / "migrations" / "013_cache_version_prompts.sql").read_text(encoding="utf-8")
+        for texto in ("drop function if exists public.copiar_verificacion_web(uuid);", "p_version text",
+                      "version_prompts is not distinct from p_version", "security invoker", "set search_path = ''",
+                      "to service_role", "notify pgrst"):
+            self.assertIn(texto, sql)
+
+
 class CacheTests(unittest.TestCase):
     def test_el_texto_ya_verificado_se_copia_sin_buscar_ni_llamar_al_llm(self):
         llamadas = []
@@ -554,7 +646,7 @@ class CacheTests(unittest.TestCase):
             def claim_verification(self, *_):
                 return ident
 
-            def copy_verification(self, _id):
+            def copy_verification(self, _id, _version=None):
                 return True
 
         worker = VerificationWorker(Cola(), VerificationSettings(True, 3, None), process=v)
@@ -569,7 +661,7 @@ class CacheTests(unittest.TestCase):
             def claim_verification(self, *_):
                 return ident
 
-            def copy_verification(self, _id):
+            def copy_verification(self, _id, _version=None):
                 return False
 
             def complete_verification(self, _id, **campos):
@@ -577,7 +669,7 @@ class CacheTests(unittest.TestCase):
                 return True
 
         VerificationWorker(Cola(), VerificationSettings(True, 3, None), process=v).process_one()
-        self.assertEqual((guardado["conclusion"], guardado["model"], guardado["prompt_version"]), ("falsa", "groq/m", "ligera-v4"))
+        self.assertEqual((guardado["conclusion"], guardado["model"], guardado["prompt_version"]), ("falsa", "groq/m", "ligera-v5"))
         self.assertEqual(guardado["claims"], [])
 
 
