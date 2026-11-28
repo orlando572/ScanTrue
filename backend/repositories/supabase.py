@@ -72,6 +72,11 @@ DURATION_SAMPLE = 200
 REVIEW_COLUMNS = "decision,etiqueta_final,nota,evidencia,grupo_evento,fecha"
 # Votos «¿Estás de acuerdo?»: contadores de `analisis` (migración 015); solo los lee el panel.
 VOTE_COLUMNS = "votos_total,votos_en_contra"
+# Configuración del LLM (migración 016): nunca se pide la clave cifrada salvo para usarla.
+LLM_PROVIDER_COLUMNS = (
+    "id,nombre,base_url,modelo,tiene_clave,clave_ultimos4,cuerpo_extra,activo,creado_en,actualizado_en"
+)
+LLM_PARAM_COLUMNS = "max_tokens,timeout_segundos,verificacion_activa,actualizado_en"
 # En las listas los fragmentos van abreviados; el detalle los devuelve completos.
 LIST_FRAGMENT_LENGTH = 700
 LIST_FRAGMENT_COUNT = 6
@@ -1025,3 +1030,87 @@ class SupabaseRepository:
         """Análisis guardados con cada versión de cada modelo."""
         rows = self._request("POST", "rpc/resumen_versiones_modelo", admin=True, body={})
         return {(row["modelo"], row["version"]): int(row["casos"]) for row in rows or []}
+
+    # ── Configuración del LLM (migración 016) ───────────────────────
+
+    def llm_list_providers(self) -> list[dict]:
+        """Proveedores sin la clave cifrada (solo `tiene_clave` y los últimos 4 caracteres)."""
+        return self._request(
+            "GET", "config_llm_proveedores", admin=True,
+            params={"select": LLM_PROVIDER_COLUMNS, "order": "creado_en.asc,id.asc"},
+        ) or []
+
+    def llm_get_provider(self, provider_id: UUID, *, with_key: bool = False) -> dict | None:
+        rows = self._request(
+            "GET", "config_llm_proveedores", admin=True,
+            params={
+                "select": f"{LLM_PROVIDER_COLUMNS},clave_cifrada" if with_key else LLM_PROVIDER_COLUMNS,
+                "id": f"eq.{provider_id}", "limit": 1,
+            },
+        )
+        return rows[0] if rows else None
+
+    def llm_active_provider(self) -> dict | None:
+        """El proveedor activo, con la clave cifrada: solo para armar el cliente del LLM."""
+        rows = self._request(
+            "GET", "config_llm_proveedores", admin=True,
+            params={"select": f"{LLM_PROVIDER_COLUMNS},clave_cifrada", "activo": "eq.true", "limit": 1},
+        )
+        return rows[0] if rows else None
+
+    def llm_create_provider(self, data: dict) -> dict:
+        rows = self._request(
+            "POST", "config_llm_proveedores", admin=True,
+            params={"select": LLM_PROVIDER_COLUMNS}, body=data, prefer="return=representation",
+        )
+        return rows[0]
+
+    def llm_update_provider(self, provider_id: UUID, data: dict) -> dict | None:
+        rows = self._request(
+            "PATCH", "config_llm_proveedores", admin=True,
+            params={"id": f"eq.{provider_id}", "select": LLM_PROVIDER_COLUMNS},
+            body={**data, "actualizado_en": datetime.now(timezone.utc).isoformat()},
+            prefer="return=representation",
+        )
+        return rows[0] if rows else None
+
+    def llm_delete_provider(self, provider_id: UUID) -> bool:
+        rows = self._request(
+            "DELETE", "config_llm_proveedores", admin=True,
+            params={"id": f"eq.{provider_id}", "select": "id"}, prefer="return=representation",
+        )
+        return bool(rows)
+
+    def llm_activate_provider(self, provider_id: UUID) -> bool:
+        return bool(self._request(
+            "POST", "rpc/activar_proveedor_llm", admin=True, body={"p_id": str(provider_id)}
+        ))
+
+    def llm_get_params(self) -> dict | None:
+        rows = self._request(
+            "GET", "config_llm_parametros", admin=True,
+            params={"select": LLM_PARAM_COLUMNS, "id": "eq.1", "limit": 1},
+        )
+        return rows[0] if rows else None
+
+    def llm_save_params(self, data: dict) -> dict:
+        rows = self._request(
+            "POST", "config_llm_parametros", admin=True,
+            params={"select": LLM_PARAM_COLUMNS, "on_conflict": "id"},
+            body={**data, "id": 1, "actualizado_en": datetime.now(timezone.utc).isoformat()},
+            prefer="resolution=merge-duplicates,return=representation",
+        )
+        return rows[0]
+
+    def llm_log_change(self, user_id: str | None, email: str | None, action: str, detail: dict) -> None:
+        self._request(
+            "POST", "config_llm_cambios", admin=True,
+            body={"usuario_id": user_id, "correo": email, "accion": action, "detalle": detail},
+        )
+
+    def llm_changes(self, limit: int = 30) -> list[dict]:
+        return self._request(
+            "GET", "config_llm_cambios", admin=True,
+            params={"select": "id,usuario_id,correo,accion,detalle,fecha",
+                    "order": "fecha.desc,id.desc", "limit": limit},
+        ) or []

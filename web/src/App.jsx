@@ -15,6 +15,7 @@ import Datasets from './pages/admin/Datasets.jsx';
 import Models from './pages/admin/Models.jsx';
 import Training from './pages/admin/Training.jsx';
 import Calibration from './pages/admin/Calibration.jsx';
+import Llm from './pages/admin/Llm.jsx';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -45,6 +46,7 @@ export default function App() {
               <Route path="entrenamiento" element={<Training />} />
               <Route path="calibracion" element={<Calibration />} />
               <Route path="modelos" element={<Models />} />
+              <Route path="verificacion-ia" element={<Llm />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

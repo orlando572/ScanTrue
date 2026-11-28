@@ -47,6 +47,7 @@ const TABS = [
   { to: '/admin/entrenamiento', label: 'Entrenamiento' },
   { to: '/admin/calibracion', label: 'Calibración' },
   { to: '/admin/modelos', label: 'Modelos' },
+  { to: '/admin/verificacion-ia', label: 'Verificación con IA' },
 ];
 
 export default function AdminLayout() {

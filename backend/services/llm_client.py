@@ -31,6 +31,7 @@ FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 
 class LlmError(RuntimeError):
     code = "llm_no_disponible"
+    status: int | None = None  # estado HTTP del proveedor, si lo hubo
 
     def __init__(self, message: str, code: str | None = None) -> None:
         super().__init__(message)
@@ -94,13 +95,13 @@ class LlmClient:
         self._client.close()
 
     def complete_json(
-        self, system: str, user: str, *, max_tokens: int = 800, temperature: float = 0.0
+        self, system: str, user: str, *, max_tokens: int | None = None, temperature: float | None = None
     ) -> dict:
         payload = {
             "model": self.settings.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "max_tokens": max_tokens,
-            "temperature": temperature,
+            "max_tokens": self.settings.max_tokens if max_tokens is None else max_tokens,
+            "temperature": self.settings.temperature if temperature is None else temperature,
             "stream": False,
             **(self.settings.extra_body or {}),
         }
@@ -141,10 +142,13 @@ class LlmClient:
                     return response
                 status = response.status_code
                 if status in (401, 403):
-                    raise LlmUnavailable("El proveedor LLM rechazó la clave de API.", "no_autorizado")
+                    denied = LlmUnavailable("El proveedor LLM rechazó la clave de API.", "no_autorizado")
+                    denied.status = status
+                    raise denied
                 if status == 400 and tolerate_400:
                     return None
                 error = LlmUnavailable(f"El LLM respondió HTTP {status}.")
+                error.status = status
                 if status not in RETRYABLE_STATUS:
                     raise error
                 try:
