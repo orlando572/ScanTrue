@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 
+from backend.core.config import VerificationSettings
 from backend.api.dependencies import admin_user, service_repository
 from backend.repositories.filters import MAX_QUERY_LENGTH, AnalysisFilters
 from backend.repositories.supabase import SupabaseDataError, SupabaseRepository
@@ -48,10 +49,15 @@ from backend.services.datasets import (
     LegacyVersionError, build_dataset, build_manifest, comun_index, export_csv,
     export_standard_zip, preview_case, standard_csvs,
 )
+from backend.schemas.llm import (
+    ChangeOut, LlmOverview, ParamsIn, ParamsOut, PresetOut, ProbeResult, ProviderIn, ProviderOut,
+)
 from backend.schemas.votes import VoteCounts
 from backend.services.model_registry import (
     MAX_ZIP_BYTES, TYPES, ModelDeploymentManager, ModelVersionError, calibration_for, default_weights,
 )
+from backend.services.llm_config import LlmConfigError, LlmConfigService
+from backend.services.verification.proveedores import PRESETS
 from backend.services.calibration import CalibrationError, CalibrationManager
 from backend.services.combined_sets import CombinedSetError, CombinedSetManager, PanelSource
 from backend.services.training import OUTPUT_DIR, TrainingError, TrainingManager
@@ -222,7 +228,7 @@ def _verification_status(request: Request, repository: SupabaseRepository) -> Ve
     llm = probe.status() if probe is not None else None
     stats = repository.verification_stats()
     return VerificationStatus(
-        habilitada=worker is not None,
+        habilitada=worker is not None and worker.enabled,
         en_pausa=bool(worker is not None and worker.paused),
         llm=LlmStatus(
             configurado=bool(llm and llm.configurado), disponible=bool(llm and llm.disponible)
@@ -902,3 +908,118 @@ async def get_calibration(version: str, request: Request) -> dict:
         return await asyncio.to_thread(_calibration(request).get, version)
     except CalibrationError as error:
         raise _calibration_error(error) from error
+
+
+# ── Verificación con IA: proveedores, parámetros y registro de cambios (issue #18) ──────────────
+
+
+def llm_config_service(request: Request) -> LlmConfigService:
+    service = getattr(request.app.state, "llm_config", None)
+    if service is None:
+        raise HTTPException(
+            status_code=503,
+            detail={"codigo": "config_llm_no_disponible", "mensaje": "Configura Supabase (clave secreta) para usar este módulo."},
+        )
+    return service
+
+
+def _llm_call(action):
+    """Ejecuta una operación del módulo y traduce sus errores a respuestas legibles."""
+    try:
+        return action()
+    except LlmConfigError as error:
+        raise HTTPException(status_code=error.status, detail={"codigo": error.code, "mensaje": error.message}) from None
+    except SupabaseDataError as error:
+        if error.status_code == 404:  # tablas inexistentes: falta la migración
+            raise HTTPException(
+                status_code=503,
+                detail={"codigo": "migracion_pendiente", "mensaje": "Falta aplicar la migración 016_config_llm.sql en Supabase."},
+            ) from None
+        raise
+
+
+def _env_verification_enabled() -> bool:
+    try:
+        return VerificationSettings.from_environment().enabled
+    except ValueError:
+        return False
+
+
+@router.get("/llm", response_model=LlmOverview)
+def llm_overview(service: LlmConfigService = Depends(llm_config_service)) -> LlmOverview:
+    def build() -> LlmOverview:
+        env_enabled = _env_verification_enabled()
+        return LlmOverview(
+            **service.overview(env_enabled),
+            presets=[
+                PresetOut(id=name, base_url=preset.base_url or "", modelo=preset.model,
+                          requiere_clave=preset.needs_key, cuerpo_extra=preset.extra_body)
+                for name, preset in PRESETS.items()
+                if name != "local"  # el panel no ofrece modelos locales
+            ],
+            clave_disponible=service.key_available,
+            verificacion_env=env_enabled,
+        )
+
+    return _llm_call(build)
+
+
+@router.get("/llm/proveedores", response_model=list[ProviderOut])
+def llm_providers(service: LlmConfigService = Depends(llm_config_service)) -> list[dict]:
+    return _llm_call(service.list_providers)
+
+
+@router.post("/llm/proveedores", response_model=ProviderOut, status_code=201)
+def llm_create_provider(
+    body: ProviderIn, user=Depends(admin_user), service: LlmConfigService = Depends(llm_config_service)
+) -> dict:
+    return _llm_call(lambda: service.create_provider(body, user))
+
+
+@router.put("/llm/proveedores/{provider_id}", response_model=ProviderOut)
+def llm_update_provider(
+    provider_id: UUID, body: ProviderIn, user=Depends(admin_user),
+    service: LlmConfigService = Depends(llm_config_service),
+) -> dict:
+    return _llm_call(lambda: service.update_provider(provider_id, body, user))
+
+
+@router.delete("/llm/proveedores/{provider_id}", status_code=204)
+def llm_delete_provider(
+    provider_id: UUID, user=Depends(admin_user), service: LlmConfigService = Depends(llm_config_service)
+) -> Response:
+    _llm_call(lambda: service.delete_provider(provider_id, user))
+    return Response(status_code=204)
+
+
+@router.post("/llm/proveedores/{provider_id}/activar", response_model=list[ProviderOut])
+def llm_activate_provider(
+    provider_id: UUID, user=Depends(admin_user), service: LlmConfigService = Depends(llm_config_service)
+) -> list[dict]:
+    return _llm_call(lambda: service.activate_provider(provider_id, user))
+
+
+@router.post("/llm/proveedores/{provider_id}/probar", response_model=ProbeResult)
+def llm_test_provider(
+    provider_id: UUID, service: LlmConfigService = Depends(llm_config_service)
+) -> ProbeResult:
+    return _llm_call(lambda: service.test_provider(provider_id))
+
+
+@router.get("/llm/parametros", response_model=ParamsOut)
+def llm_params(service: LlmConfigService = Depends(llm_config_service)) -> dict:
+    return _llm_call(service.get_params)
+
+
+@router.put("/llm/parametros", response_model=ParamsOut)
+def llm_save_params(
+    body: ParamsIn, user=Depends(admin_user), service: LlmConfigService = Depends(llm_config_service)
+) -> dict:
+    return _llm_call(lambda: service.save_params(body, user))
+
+
+@router.get("/llm/cambios", response_model=list[ChangeOut])
+def llm_changes(
+    limit: int = Query(30, ge=1, le=200), service: LlmConfigService = Depends(llm_config_service)
+) -> list[dict]:
+    return _llm_call(lambda: service.changes(limit))

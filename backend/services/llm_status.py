@@ -27,31 +27,44 @@ class LlmAvailability:
 class LlmProbe:
     def __init__(
         self,
-        settings: LlmSettings | None,
+        settings: "LlmSettings | None | Callable[[], LlmSettings | None]",
         *,
         ttl: float = DEFAULT_TTL,
         timeout: float = DEFAULT_TIMEOUT,
         transport: httpx.BaseTransport | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self.settings = settings
+        # Una función permite seguir la configuración del panel sin reiniciar la API.
+        self._source = settings if callable(settings) else (lambda: settings)
         self._ttl = ttl
+        self._timeout = timeout
+        self._transport = transport
         self._clock = clock
         self._lock = threading.Lock()
         self._checked_at: float | None = None
         self._available = False
         self._client = None
-        if settings is not None:
-            headers = {"Authorization": f"Bearer {settings.api_key}"} if settings.api_key else {}
-            self._client = httpx.Client(
-                base_url=settings.base_url, headers=headers, transport=transport,
-                timeout=httpx.Timeout(timeout), trust_env=False,
-            )
+        self._client_for: LlmSettings | None = None
+
+    @property
+    def settings(self) -> LlmSettings | None:
+        return self._source()
 
     def status(self) -> LlmAvailability:
-        if self._client is None:
+        settings = self._source()
+        if settings is None:
             return LlmAvailability(configurado=False, disponible=False)
         with self._lock:
+            if settings != self._client_for:  # otro proveedor o clave: se vuelve a comprobar
+                self._client_for = settings
+                self._checked_at = None
+                if self._client is not None:
+                    self._client.close()
+                headers = {"Authorization": f"Bearer {settings.api_key}"} if settings.api_key else {}
+                self._client = httpx.Client(
+                    base_url=settings.base_url, headers=headers, transport=self._transport,
+                    timeout=httpx.Timeout(self._timeout), trust_env=False,
+                )
             now = self._clock()
             if self._checked_at is None or now - self._checked_at >= self._ttl:
                 self._available = self._ping()

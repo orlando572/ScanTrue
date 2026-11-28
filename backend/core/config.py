@@ -97,6 +97,9 @@ class LlmSettings:
     timeout: float
     provider: str = "local"
     extra_body: dict | None = None
+    # Los fija el panel (config_llm_parametros); el .env no los cambia.
+    temperature: float = 0.0
+    max_tokens: int = 800
 
     @classmethod
     def from_environment(cls) -> "LlmSettings | None":
@@ -131,6 +134,12 @@ class LlmSettings:
             provider=provider,
             extra_body=preset.extra_body,
         )
+
+
+def llm_config_secret() -> str | None:
+    """Llave Fernet (LLM_CONFIG_SECRET) que cifra las claves de los proveedores del panel."""
+    load_dotenv(ENV_FILE, override=False)
+    return os.getenv("LLM_CONFIG_SECRET", "").strip() or None
 
 
 @dataclass(frozen=True)
