@@ -14,6 +14,7 @@ function HistoryRow({ item, index, onOpen }) {
         <span className="history-date">{shown.date}</span>
         <span className="history-preview mt-1 text-sm leading-5 font-semibold text-ink">{shown.title}</span>
         {shown.domain && <span className="history-domain mt-1">{shown.domain}</span>}
+        {shown.status && <span className={`status-chip status-chip--${shown.status.state} mt-1`}>{shown.status.label}</span>}
       </span>
       <span className={`history-result min-w-0 shrink-0 text-right${shown.tone ? ` result-panel--${shown.tone}` : ''}`}>
         {shown.percentage === null

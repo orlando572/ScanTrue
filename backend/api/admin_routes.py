@@ -8,11 +8,11 @@ import uuid
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 
 from backend.core.config import VerificationSettings
-from backend.api.dependencies import admin_user, service_repository
+from backend.api.dependencies import admin_user, notice_notifier, service_repository
 from backend.repositories.filters import MAX_QUERY_LENGTH, AnalysisFilters
 from backend.repositories.supabase import SupabaseDataError, SupabaseRepository
 from backend.schemas.admin import (
@@ -175,8 +175,10 @@ def update_visibility(
 def review_case(
     analysis_id: UUID,
     payload: ReviewRequest,
+    background_tasks: BackgroundTasks,
     user=Depends(admin_user),
     repository: SupabaseRepository = Depends(service_repository),
+    notifier=Depends(notice_notifier),
 ) -> AdminCaseDetail:
     """Aprueba la etiqueta del modelo, la corrige o descarta el caso."""
     case = _case(repository, analysis_id)
@@ -206,6 +208,9 @@ def review_case(
             grupo_evento=" ".join((payload.grupo_evento or "").split()) or None,
         ),
     )
+    # El aviso a quien subió la noticia va después de responder; nunca hace fallar la revisión.
+    if notifier is not None and payload.decision in ("aprobado", "corregido"):
+        background_tasks.add_task(notifier.admin_reviewed, analysis_id, payload.decision, label)
     return _case(repository, analysis_id)
 
 

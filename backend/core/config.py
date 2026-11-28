@@ -228,6 +228,32 @@ class FactCheckSettings:
         return cls(api_key=api_key, timeout=timeout)
 
 
+@dataclass(frozen=True)
+class PushSettings:
+    """Web Push con VAPID (issue #20). Sin las tres variables no hay push: los avisos se crean igual."""
+
+    public_key: str
+    private_key: str
+    subject: str
+
+    @classmethod
+    def from_environment(cls) -> "PushSettings | None":
+        load_dotenv(ENV_FILE, override=False)
+        public_key = os.getenv("VAPID_PUBLIC_KEY", "").strip()
+        private_key = os.getenv("VAPID_PRIVATE_KEY", "").strip()
+        subject = os.getenv("VAPID_SUBJECT", "").strip()
+        if not (public_key and private_key and subject):
+            if public_key or private_key or subject:
+                logger.warning(
+                    "VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY y VAPID_SUBJECT van juntas: sin push hasta completarlas"
+                )
+            return None
+        if not subject.startswith(("mailto:", "https://")):
+            logger.warning("VAPID_SUBJECT debe empezar por mailto: o https://; sin push")
+            return None
+        return cls(public_key=public_key, private_key=private_key, subject=subject)
+
+
 def web_origins() -> list[str]:
     """Orígenes de la web (web/) que pueden llamar a la API desde el navegador."""
     load_dotenv(ENV_FILE, override=False)
