@@ -17,11 +17,11 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
-from backend.core.config import LlmSettings, SearchSettings
+from backend.core.config import FactCheckSettings, LlmSettings, SearchSettings
 from backend.services.llm_client import LlmClient, LlmError, LlmInvalidResponse
-from backend.services.verification.busqueda import Buscador, Resultado, armar_consulta
+from backend.services.verification.busqueda import Buscador, FactCheck, Resultado, armar_consulta
 from backend.services.verification.proveedores import PRESETS
-from backend.services.verification.verificador import SYSTEM_PROMPT, armar_mensaje, validar
+from backend.services.verification.verificador import SYSTEM_PROMPT, armar_mensaje, separar_original, validar
 
 AQUI = Path(__file__).parent
 RAIZ = AQUI.parent.parent
@@ -50,7 +50,9 @@ def buscar_todo(casos: list[dict], env: dict) -> dict:
     pendientes = [c for c in casos if c["id"] not in cache]
     if not pendientes:
         return cache
-    buscador = Buscador(SearchSettings(api_key=env["SEARCH_API_KEY"].strip(), timeout=30.0))
+    clave_fc = (env.get("FACTCHECK_API_KEY") or "").strip()
+    factcheck = FactCheck(FactCheckSettings(clave_fc, 15.0)) if clave_fc else None
+    buscador = Buscador(SearchSettings(api_key=env["SEARCH_API_KEY"].strip(), timeout=30.0), factcheck=factcheck)
     for c in pendientes:
         consulta = armar_consulta(c["texto"])
         filas = [r.__dict__ for r in buscador.buscar(consulta)] if consulta else []
@@ -173,7 +175,8 @@ def main() -> int:
         for c in casos:
             if c["id"] in datos["casos"]:
                 continue
-            resultados = [Resultado(**r) for r in busquedas[c["id"]]["resultados"]]
+            encontrados = [Resultado(**r) for r in busquedas[c["id"]]["resultados"]]
+            resultados, originales = separar_original(encontrados, c["texto"], None)
             if not resultados:
                 fila = {"veredicto": "no_comprobada", "explicacion": "(sin resultados: sin llamar al LLM)", "fuentes_citadas": 0,
                         "json_valido_primer_intento": True, "segundos": 0.0, "error": None, "llamo_llm": False}
@@ -190,6 +193,8 @@ def main() -> int:
                             "segundos": 0.0, "error": msg, "llamo_llm": True}
                 time.sleep(PAUSA)
             fila["acierto"] = fila["veredicto"] == c["esperado"]
+            fila["factcheck"] = sum(r.origen == "factcheck" for r in encontrados)
+            fila["originales"] = len(originales)
             datos["casos"][c["id"]] = fila
             guardar(COMPARACION, comp)  # progreso incremental
             print(f"{prov} {c['id']}: {fila['veredicto'] or fila['error']} (esperado {c['esperado']})", flush=True)
