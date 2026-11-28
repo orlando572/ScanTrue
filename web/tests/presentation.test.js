@@ -68,7 +68,7 @@ test('los cuatro resultados se presentan con icono, palabra, tono y frase fija',
   const views = ['verdadera', 'falsa', 'enganosa', 'no_comprobada']
     .map((conclusion) => presentVerification({ estado: 'completada', conclusion }));
   assert.deepEqual(views.map((view) => [view.label, view.icon, view.tone]), [
-    ['Verdadera', '✅', 'very-low'], ['Falsa', '❌', 'very-high'], ['Engañosa', '⚠️', 'middle'], ['No se pudo comprobar', '⚪', 'none'],
+    ['Verdadera', 'check', 'very-low'], ['Falsa', 'cross', 'very-high'], ['Engañosa', 'alert', 'middle'], ['No se pudo comprobar', 'question', 'none'],
   ]);
   assert.ok(views.every((view) => view.state === 'done' && view.phrase));
   assert.equal(views[0].phrase, 'Fuentes confiables confirman lo principal de esta noticia.');

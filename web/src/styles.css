@@ -310,7 +310,8 @@ a.source:hover { text-decoration: underline; text-underline-offset: 3px; }
 .bar i.on { background: var(--c, var(--accent)); animation: seg-on .2s steps(1, end) both; animation-delay: calc(var(--n) * 25ms); }
 
 /* Comprobación con fuentes: estado grande, frase fija y fuentes con su postura. */
-.verify-state { margin: 16px 0 6px; font-family: var(--font-display); font-size: 26px; font-weight: 700; line-height: 1.15; color: var(--tone); }
+.verify-state { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: .06em; line-height: 1.15; text-transform: uppercase; color: var(--tone); }
+.verify-state svg { flex: none; width: 30px; height: 30px; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--tone) 45%, transparent)); }
 .verify-phrase { margin: 0; font-size: 16px; }
 .verify-wait { margin: 16px 0 0; font-family: var(--font-mono); font-size: 16px; color: var(--color-muted); }
 .stance { justify-self: start; }
