@@ -173,7 +173,7 @@ class RouteTests(unittest.TestCase):
             def claim_verification(self, *_args):
                 return second.id
 
-            def copy_verification(self, analysis_id):
+            def copy_verification(self, analysis_id, prompt_version=None):
                 return True  # el mismo hash_texto ya tiene una verificación vigente
 
         llamadas = []

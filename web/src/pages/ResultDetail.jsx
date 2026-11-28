@@ -6,7 +6,7 @@ import {
 import { ErrorState, Icon, Loader, SegmentBar } from '../components/ui.jsx';
 import { publicApi } from '../lib/api.js';
 import { useLoad } from '../lib/hooks.js';
-import { CRITERIA, percent, presentAnalysis, readSplit } from '../lib/presentation.js';
+import { CRITERIA, percent, presentAnalysis, presentDiscrepancy, readSplit } from '../lib/presentation.js';
 
 const CHECKS = {
   registro_coincide: { tag: 'tag--ok', short: 'Coincide', text: 'El análisis no ha cambiado desde que se guardó.' },
@@ -82,15 +82,44 @@ export function ModelPanel({ model, output, original, simple = false, compact = 
   );
 }
 
-// Tercer criterio: la verificación con fuentes externas (incremento 2). `footer` es para lo que
-// solo ve el administrador (intentos, causa de la falla y el botón de reintento). En el detalle
-// público (`simple`) se ve apagado mientras no haya verificación.
+// Un grupo de fuentes dentro de «Ver fuentes»; no se dibuja si está vacío.
+function SourceGroup({ title, sources, note = null, compact = false }) {
+  if (sources.length === 0) return null;
+  return (
+    <div className={`source-group${compact ? ' source-group--compact' : ''}`}>
+      <span className="label">{title}</span>
+      {note && <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>{note}</p>}
+      <ul className="sources">
+        {sources.map((source) => (
+          <li key={source.id}>
+            <span>
+              {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer nofollow">{source.text}</a> : source.text}
+              <span className="label" style={{ display: 'block' }}>{[source.domain, source.date].filter(Boolean).join(' · ')}</span>
+            </span>
+            {!compact && (source.type || source.factcheck || source.stance) && (
+              <span className="chips">
+                {source.type && <span className={`tag stype stype--${source.type.key}`}>{source.type.label}</span>}
+                {source.factcheck && <span className="tag stype">Google Fact Check</span>}
+                {source.stance && !source.original && <span className={`tag stance stance--${source.stance.key}`}>{source.stance.label}</span>}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// Comprobación con fuentes de internet. `footer` es para lo que solo ve el administrador
+// (intentos, causa de la falla y el botón de reintento). En el detalle público (`simple`) se ve
+// apagada mientras no haya verificación.
 export function WebPanel({ verification, footer = null, simple = false }) {
   const color = CRITERIA.web.color;
-  const { claims, sources } = verification;
+  const { sources, groups } = verification;
   const off = simple && verification.state === 'none';
+  const done = verification.state === 'done';
   return (
-    <article className={`panel${off ? ' panel--off' : ''}`} style={{ '--edge': `color-mix(in srgb, ${color} ${off ? 20 : 45}%, var(--color-line))`, '--c': color }}>
+    <article className={`panel verify${off ? ' panel--off' : ''}`} style={{ '--edge': `color-mix(in srgb, ${color} ${off ? 20 : 45}%, var(--color-line))`, '--c': color }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <CriterionIcon name="web" />
         <div style={{ minWidth: 0, flex: 1 }}>
@@ -98,70 +127,44 @@ export function WebPanel({ verification, footer = null, simple = false }) {
           <span className="label">{simple ? ROLES.web : 'Tercer criterio'}</span>
         </div>
       </div>
-      {off ? (
+      {verification.state === 'none' ? (
         <>
           <span className="tag" style={{ marginTop: 16 }}>Sin verificar</span>
           <p className="muted" style={{ margin: '10px 0 0' }}>
-            Este análisis no se contrastó con fuentes externas.
+            {simple
+              ? 'Esta noticia no se comprobó con fuentes de internet.'
+              : 'Este análisis no tiene comprobación con fuentes: el resultado depende solo de los dos modelos.'}
           </p>
         </>
+      ) : done ? (
+        <>
+          <p className={`verify-state tone-${verification.tone}`}>
+            <Icon name={verification.icon} /><span>{verification.label}</span>
+          </p>
+          <p className="verify-phrase">{verification.phrase}</p>
+          {verification.explanation && <p className="muted" style={{ margin: '8px 0 0' }}>{verification.explanation}</p>}
+        </>
       ) : (
-        <p className={`mono${verification.tone ? ` tone-${verification.tone}` : ''}`} style={{ margin: '16px 0 8px', fontSize: 18, color: verification.tone ? 'var(--tone)' : 'var(--color-muted)' }}>
-          {verification.label}
-        </p>
+        <>
+          <p className="verify-wait">{verification.label}</p>
+          {verification.note && <p className="muted" style={{ margin: '6px 0 0' }}>{verification.note}</p>}
+        </>
       )}
-      {!simple && verification.state === 'none' && (
-        <p className="muted" style={{ margin: 0 }}>
-          Este análisis no tiene verificación web: el resultado depende solo de los dos modelos.
-        </p>
-      )}
-      {verification.note && <p className="muted" style={{ margin: 0 }}>{verification.note}</p>}
-      {verification.summary && <p style={{ margin: 0 }}>{verification.summary}</p>}
-      {(verification.summary || claims.length > 0 || sources.length > 0) && (
+      {done && sources.length > 0 && (
         <details style={{ marginTop: 12 }}>
-          <summary className="text-link">Ver detalles</summary>
-          {verification.summary && (
-            <p className="label" style={{ margin: '8px 0 0' }}>
-              Resumen redactado por un modelo de lenguaje: puede equivocarse. Lo comprobable son las afirmaciones y sus fuentes.
-            </p>
-          )}
-          {claims.length > 0 && (
-            <div style={{ marginTop: 14 }}>
-              <span className="label">Afirmaciones revisadas</span>
-              <ol className="claims">
-                {claims.map((claim) => (
-                  <li key={claim.id}>
-                    <span className="chips" style={{ marginBottom: 4 }}>
-                      {claim.verdict && <span className={`tag tone-${claim.verdict.tone}`} style={{ '--tag': 'var(--tone)' }}>{claim.verdict.label}</span>}
-                      {claim.origin && <span className="tag">{claim.origin}</span>}
-                    </span>
-                    <span>{claim.url ? <a href={claim.url} target="_blank" rel="noopener noreferrer nofollow">{claim.text}</a> : claim.text}</span>
-                    {claim.sourceIds.length > 0 && <span className="label" style={{ display: 'block', marginTop: 2 }}>Fuentes: {claim.sourceIds.map((id) => `[${id}]`).join(' ')}</span>}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-          {sources.length > 0 && (
-            <div style={{ marginTop: 14 }}>
-              <span className="label">Fuentes consultadas</span>
-              <ul className="sources">
-                {sources.map((source) => (
-                  <li key={source.id}>
-                    <span className="n" aria-hidden="true">[{source.id}]</span>
-                    <span>
-                      {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer nofollow">{source.text}</a> : source.text}
-                      {(source.domain || source.consulted) && (
-                        <span className="label" style={{ display: 'block' }}>{[source.domain, source.consulted && `consultada el ${source.consulted}`].filter(Boolean).join(' · ')}</span>
-                      )}
-                      {source.quote && <q className="quote">{source.quote}</q>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <summary className="text-link">Ver fuentes</summary>
+          <SourceGroup title="Usadas para decidir" sources={groups.decisive} />
+          <SourceGroup title="Revisadas, pero no hablan de esto" sources={groups.unrelated} compact />
+          <SourceGroup
+            title="Nota original" sources={groups.original}
+            note="Es la misma noticia que analizaste; no cuenta como confirmación."
+          />
         </details>
+      )}
+      {done && (
+        <p className="label" style={{ margin: '12px 0 0' }}>
+          Comprobado automáticamente por una IA con fuentes de internet. Puede equivocarse: revisa las fuentes antes de compartir.
+        </p>
       )}
       {footer}
     </article>
@@ -232,6 +235,7 @@ export default function ResultDetail() {
   const view = presentAnalysis(data);
   const original = data.texto_original ?? data.texto;
   const unified = data.resultado_unificado;
+  const discrepancy = presentDiscrepancy(view);
 
   return (
     <div className="shell">
@@ -283,11 +287,18 @@ export default function ResultDetail() {
       </div>
 
       <section className="detail-block">
-        <h2 className="display h-section">Las tres revisiones</h2>
-        <div className="detail-criteria boot">
+        <h2 className="display h-section">Cómo está escrito</h2>
+        <div className="detail-criteria detail-criteria--models boot">
           {view.models.map((model) => (
             <ModelPanel key={model.key} model={model} output={data.resultados?.[model.key]} original={original} simple />
           ))}
+        </div>
+      </section>
+
+      <section className="detail-block">
+        <h2 className="display h-section">Comprobación con fuentes</h2>
+        {discrepancy && <p className="alert alert--info" role="note" style={{ margin: '0 0 16px' }}>{discrepancy}</p>}
+        <div className="boot">
           <WebPanel verification={view.verification} simple />
         </div>
       </section>

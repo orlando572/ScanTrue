@@ -61,7 +61,7 @@ class FakeRepository:
         self.calls.append(("claim", max_attempts, reservation_seconds))
         return self.claimed
 
-    def copy_verification(self, analysis_id):
+    def copy_verification(self, analysis_id, prompt_version=None):
         self.calls.append(("copy", analysis_id))
         return self.copied
 
@@ -135,7 +135,7 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(repo.names(), ["claim", "copy", "complete"])
         _, completed_id, fields = repo.calls[2]
         self.assertEqual(completed_id, analysis_id)
-        self.assertEqual(fields["conclusion"], "evidencia_insuficiente")
+        self.assertEqual(fields["conclusion"], "no_comprobada")
         self.assertEqual(fields["model"], PLACEHOLDER_MODEL)
         self.assertIn("no es una verificación real", fields["summary"])
         self.assertEqual((fields["claims"], fields["sources"]), ([], []))
@@ -184,7 +184,7 @@ class WorkerTests(unittest.TestCase):
     def test_resultado_de_prueba_cumple_la_restriccion_de_la_tabla(self):
         outcome = placeholder_process(uuid4())
         self.assertIn(outcome.conclusion,
-                      ("respaldada", "contradicha", "fuera_de_contexto", "evidencia_insuficiente"))
+                      ("verdadera", "falsa", "enganosa", "no_comprobada"))
         self.assertLessEqual(len(outcome.summary), 4000)
 
     def test_barrido_solo_con_fecha_de_corte(self):

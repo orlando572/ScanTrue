@@ -76,7 +76,7 @@ export function CriteriaList({ view }) {
       ))}
       <li className={view.verification.state === 'none' ? 'is-off' : undefined} style={{ '--c': CRITERIA.web.color }}>
         <i className="led" />
-        <span>Verif. web</span>
+        <span>Fuentes</span>
         <span className={view.verification.state === 'none' ? 'off' : 'v'}>{view.verification.label}</span>
       </li>
     </ul>

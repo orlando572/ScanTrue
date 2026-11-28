@@ -21,6 +21,10 @@ const paths = {
   bilstm: <><path d="M3 8h4l3 8h4l3-8h4" /><path d="M3 16h4l3-8h4l3 8h4" /></>,
   mbert: <><rect x="4" y="4" width="6" height="6" /><rect x="14" y="4" width="6" height="6" /><rect x="9" y="14" width="6" height="6" /><path d="M7 10v2h10v-2M12 12v2" /></>,
   web: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></>,
+  check: <><circle cx="12" cy="12" r="9" /><path d="m7.5 12.5 3 3 6-7" /></>,
+  cross: <><circle cx="12" cy="12" r="9" /><path d="m8.5 8.5 7 7m0-7-7 7" /></>,
+  alert: <><path d="M12 3 22 20H2z" /><path d="M12 10v4.5M12 17v.5" /></>,
+  question: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.5" /></>,
   download: <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" />,
   chain: <><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" /><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" /></>,
 };

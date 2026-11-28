@@ -6,11 +6,11 @@ import {
 
 test('lee de la URL solo los filtros reconocidos', () => {
   const filters = readFilters(new URLSearchParams(
-    'q=%20vacuna%20&nivel=4&comparacion=otra&desde=2026-11-01&hasta=ayer&dominio=Diario.PE&verificacion=contradicha&orden=mas_falsa&revision=pendiente',
+    'q=%20vacuna%20&nivel=4&comparacion=otra&desde=2026-11-01&hasta=ayer&dominio=Diario.PE&verificacion=falsa&orden=mas_falsa&revision=pendiente',
   ));
   assert.deepEqual(filters, {
     q: 'vacuna', nivel: '4', comparacion: '', desde: '2026-11-01', hasta: '',
-    dominio: 'diario.pe', verificacion: 'contradicha', orden: 'mas_falsa',
+    dominio: 'diario.pe', verificacion: 'falsa', orden: 'mas_falsa',
   });
 });
 
@@ -35,10 +35,16 @@ test('los estados de la cola solo existen en el panel', () => {
     assert.equal(readFilters(new URLSearchParams(`verificacion=${value}`), 'admin').verificacion, value);
     assert.equal(readFilters(new URLSearchParams(`verificacion=${value}`)).verificacion, '');
   }
-  for (const value of ['respaldada', 'contradicha', 'fuera_de_contexto', 'evidencia_insuficiente', 'sin_verificar']) {
+  for (const value of ['verdadera', 'falsa', 'enganosa', 'no_comprobada', 'sin_verificar']) {
     assert.equal(readFilters(new URLSearchParams(`verificacion=${value}`)).verificacion, value);
     assert.equal(readFilters(new URLSearchParams(`verificacion=${value}`), 'admin').verificacion, value);
   }
+});
+
+test('los valores viejos de la verificación en la URL se traducen a los nuevos', () => {
+  const read = (value) => readFilters(new URLSearchParams(`verificacion=${value}`)).verificacion;
+  assert.deepEqual(['respaldada', 'contradicha', 'fuera_de_contexto', 'evidencia_insuficiente'].map(read),
+    ['verdadera', 'falsa', 'enganosa', 'no_comprobada']);
 });
 
 test('la URL solo guarda lo que no es valor por defecto y se vuelve a leer igual', () => {
