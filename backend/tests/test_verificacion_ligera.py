@@ -139,7 +139,7 @@ class VerificadorTests(unittest.TestCase):
     def test_json_valido_se_guarda(self):
         v, pedidos = self.verificador([VALIDO])
         out = v(uuid4())
-        self.assertEqual((out.conclusion, out.prompt_version, out.model), ("falsa", "ligera-v2", "groq/m"))
+        self.assertEqual((out.conclusion, out.prompt_version, out.model), ("falsa", "ligera-v3", "groq/m"))
         self.assertEqual(out.claims, [])
         self.assertEqual(out.summary, VALIDO["explicacion"])
         self.assertEqual(out.sources, [{
@@ -344,7 +344,7 @@ class CacheTests(unittest.TestCase):
                 return True
 
         VerificationWorker(Cola(), VerificationSettings(True, 3, None), process=v).process_one()
-        self.assertEqual((guardado["conclusion"], guardado["model"], guardado["prompt_version"]), ("falsa", "groq/m", "ligera-v2"))
+        self.assertEqual((guardado["conclusion"], guardado["model"], guardado["prompt_version"]), ("falsa", "groq/m", "ligera-v3"))
         self.assertEqual(guardado["claims"], [])
 
 
