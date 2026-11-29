@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { login, logout } from '../../lib/api.js';
 import { useSession } from '../../lib/hooks.js';
+import PasswordVisibilityButton from '../../../../frontend/src/popup/components/PasswordVisibilityButton.jsx';
 
 function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [visible, setVisible] = useState(false);
   const [state, setState] = useState({ sending: false, error: null });
 
   async function submit(event) {
@@ -21,7 +23,7 @@ function Login() {
         <span className="label label--accent">Terminal de autenticación</span>
         <h1 className="display" style={{ margin: '8px 0 6px', fontSize: 20 }}>Acceso administrador</h1>
         <p className="muted" style={{ margin: '0 0 20px', fontSize: 14 }}>
-          Solo para el equipo de ScanTrue. Los resultados son públicos y no necesitan cuenta.
+          Acceso del equipo
         </p>
         <label className="field">
           <span>Correo</span>
@@ -29,7 +31,10 @@ function Login() {
         </label>
         <label className="field" style={{ marginTop: 14 }}>
           <span>Contraseña</span>
-          <input className="input" type="password" autoComplete="current-password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} />
+          <span className="password-field">
+            <input className="input" type={visible ? 'text' : 'password'} autoComplete="current-password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} />
+            <PasswordVisibilityButton visible={visible} onToggle={() => setVisible((value) => !value)} />
+          </span>
         </label>
         {state.error && <p className="alert" style={{ margin: '16px 0 0' }} role="alert">{state.error.message}</p>}
         <button type="submit" className="btn" style={{ width: '100%', marginTop: 20 }} disabled={state.sending}>
