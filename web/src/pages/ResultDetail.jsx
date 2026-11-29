@@ -2,13 +2,14 @@ import { Fragment, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import AgreementVote from '../components/AgreementVote.jsx';
 import {
-  CriterionIcon, Dial, Fragments, Source, Spectrum, StatusTags,
+  Agreement, CriterionIcon, Dial, Source, Spectrum,
 } from '../components/Analysis.jsx';
+import ReadText from '../components/ReadText.jsx';
 import { ErrorState, Icon, Loader, SegmentBar } from '../components/ui.jsx';
 import HighlightedText from '../components/HighlightedText.jsx';
 import { publicApi } from '../lib/api.js';
 import { useLoad } from '../lib/hooks.js';
-import { CRITERIA, percent, presentAnalysis, presentComprobacion, presentDiscrepancy, readSplit } from '../lib/presentation.js';
+import { CRITERIA, modelLabel, percent, presentAnalysis, presentComprobacion, presentDiscrepancy, readSplit } from '../lib/presentation.js';
 
 const CHECKS = {
   registro_coincide: { tag: 'tag--ok', short: 'Coincide', text: 'El análisis no ha cambiado desde que se guardó.' },
@@ -39,12 +40,12 @@ function readableUrl(url) {
   try { return decodeURI(url); } catch { return url; }
 }
 
-// Lo que respondió y lo que leyó un modelo: su texto es un prefijo del fragmento original.
-// `simple`: versión del detalle público, sin versiones ni términos técnicos (Casos usa la completa).
+// Lo que respondió un modelo: su porcentaje y si lo da por falso o verdadero.
+// `simple`: versión del detalle público, sin versiones ni términos técnicos (Casos usa la completa, con el
+// nivel, los tokens leídos y el texto que leyó; T4 la simplifica).
 // `compact`: sin la frase de lo que hace el modelo ni el rótulo «Probabilidad de ser falsa» (la página Analizar).
 export function ModelPanel({ model, output, original, simple = false, compact = false }) {
-  const split = readSplit(original, output?.texto_modelo);
-  const reading = split ? (split.rest ? 'Leyó solo el comienzo: llegó a su límite' : 'Leyó el texto completo') : null;
+  const split = simple ? null : readSplit(original, output?.texto_modelo);
   return (
     <article className="panel" style={{ '--edge': `color-mix(in srgb, ${model.color} 45%, var(--color-line))`, '--c': model.color }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -58,19 +59,19 @@ export function ModelPanel({ model, output, original, simple = false, compact = 
         <>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, margin: '16px 0 8px' }}>
             <span className="mono" style={{ fontSize: 30 }}>{model.percentage}</span>
-            {model.classification && (
+            {modelLabel(model.classification) && (
               <span className={`tag ${model.classification === 'falsa' ? 'tag--fail' : 'tag--ok'}`}>
-                {simple ? `Dice: ${model.classification === 'falsa' ? 'falsa' : 'verdadera'}` : `Clase ${model.classification}`}
+                {modelLabel(model.classification)}
               </span>
             )}
           </div>
           {simple && !compact && <p className="label" style={{ margin: '0 0 10px' }}>Probabilidad de ser falsa</p>}
           <SegmentBar value={model.value} color={model.color} />
-          <p className="label" style={{ margin: '12px 0 0' }}>
-            {simple
-              ? [model.level, reading].filter(Boolean).join(' · ')
-              : `${model.level}${output?.tokens_leidos ? ` · ${output.tokens_leidos} ${model.key === 'mbert' ? 'subpalabras' : 'palabras'} leídas` : ''}`}
-          </p>
+          {!simple && (
+            <p className="label" style={{ margin: '12px 0 0' }}>
+              {`${model.level}${output?.tokens_leidos ? ` · ${output.tokens_leidos} ${model.key === 'mbert' ? 'subpalabras' : 'palabras'} leídas` : ''}`}
+            </p>
+          )}
           {split && (
             <details style={{ marginTop: 12 }}>
               <summary className="text-link">Ver el texto que leyó</summary>
@@ -113,16 +114,16 @@ function SourceGroup({ title, sources, note = null, compact = false }) {
   );
 }
 
-// Comprobación con fuentes de internet. `footer` es para lo que solo ve el administrador
+// Comprobación en fuentes. `footer` es para lo que solo ve el administrador
 // (intentos, causa de la falla y el botón de reintento). En el detalle público (`simple`) se ve
 // apagada mientras no haya verificación.
-export function WebPanel({ verification, footer = null, simple = false }) {
+export function WebPanel({ verification, footer = null, simple = false, prominent = false }) {
   const color = CRITERIA.web.color;
   const { sources, groups } = verification;
   const off = simple && verification.state === 'none';
   const done = verification.state === 'done';
   return (
-    <article className={`panel verify${off ? ' panel--off' : ''}`} style={{ '--edge': `color-mix(in srgb, ${color} ${off ? 20 : 45}%, var(--color-line))`, '--c': color }}>
+    <article className={`panel verify${off ? ' panel--off' : ''}${prominent ? ' verify--main panel--mark' : ''}`} style={{ '--edge': `color-mix(in srgb, ${color} ${off ? 20 : prominent ? 70 : 45}%, var(--color-line))`, '--c': color }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <CriterionIcon name="web" />
         <div style={{ minWidth: 0, flex: 1 }}>
@@ -135,7 +136,7 @@ export function WebPanel({ verification, footer = null, simple = false }) {
           <span className="tag" style={{ marginTop: 16 }}>Sin verificar</span>
           <p className="muted" style={{ margin: '10px 0 0' }}>
             {simple
-              ? 'Esta noticia no se comprobó con fuentes de internet.'
+              ? 'Esta noticia no se comprobó en fuentes.'
               : 'Este análisis no tiene comprobación con fuentes: el resultado depende solo de los dos modelos.'}
           </p>
         </>
@@ -166,7 +167,7 @@ export function WebPanel({ verification, footer = null, simple = false }) {
       )}
       {done && (
         <p className="label" style={{ margin: '12px 0 0' }}>
-          Comprobado automáticamente por una IA con fuentes de internet. Puede equivocarse: revisa las fuentes antes de compartir.
+          Comprobado automáticamente en sitios de confianza. Puede equivocarse: revisa las fuentes antes de compartir.
         </p>
       )}
       {footer}
@@ -249,12 +250,10 @@ export default function ResultDetail() {
           <span>{view.date}</span>
           <Source view={view} />
           {view.words && <span>{view.words}</span>}
-          {view.truncated && <span className="tag" title="El texto superaba lo que leen los modelos; se analizó el comienzo.">Se leyó solo el comienzo</span>}
-          <StatusTags view={view} chain={false} />
           {comprobacion && (
-            <span className={comprobacion.tone ? `tag tag--${comprobacion.tone}` : 'tag'}>
+            <span className={comprobacion.tone ? `tag tag--${comprobacion.tone}` : 'tag'} title={comprobacion.date ?? undefined}>
               <span style={{ display: 'inline-flex', width: 12, height: 12 }}><Icon name={comprobacion.icon} /></span>
-              {comprobacion.text}
+              {comprobacion.label}
             </span>
           )}
         </div>
@@ -293,16 +292,17 @@ export default function ResultDetail() {
               </a>
             </p>
           )}
-          <Fragments fragments={view.fragments} />
+          <ReadText original={original} outputs={data.resultados} fragments={view.fragments} />
           <HighlightedText analysisId={id} />
         </section>
       </div>
 
       <section className="detail-block">
-        <h2 className="display h-section">Cómo está escrito</h2>
+        <h2 className="display h-section">Análisis de los modelos</h2>
+        <p className="agreement-row agreement-row--start"><Agreement view={view} /></p>
         <div className="detail-criteria detail-criteria--models boot">
           {view.models.map((model) => (
-            <ModelPanel key={model.key} model={model} output={data.resultados?.[model.key]} original={original} simple />
+            <ModelPanel key={model.key} model={model} output={data.resultados?.[model.key]} simple />
           ))}
         </div>
       </section>
