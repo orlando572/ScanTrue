@@ -9,7 +9,7 @@ import { ErrorState, Icon, Loader, SegmentBar } from '../components/ui.jsx';
 import HighlightedText from '../components/HighlightedText.jsx';
 import { publicApi } from '../lib/api.js';
 import { useLoad } from '../lib/hooks.js';
-import { CRITERIA, modelLabel, percent, presentAnalysis, presentComprobacion, presentDiscrepancy, readSplit } from '../lib/presentation.js';
+import { CRITERIA, modelLabel, percent, presentAnalysis, presentComprobacion, presentDiscrepancy } from '../lib/presentation.js';
 
 const CHECKS = {
   registro_coincide: { tag: 'tag--ok', short: 'Coincide', text: 'El análisis no ha cambiado desde que se guardó.' },
@@ -42,10 +42,9 @@ function readableUrl(url) {
 
 // Lo que respondió un modelo: su porcentaje y si lo da por falso o verdadero.
 // `simple`: versión del detalle público, sin versiones ni términos técnicos (Casos usa la completa, con el
-// nivel, los tokens leídos y el texto que leyó; T4 la simplifica).
+// versión del modelo).
 // `compact`: sin la frase de lo que hace el modelo ni el rótulo «Probabilidad de ser falsa» (la página Analizar).
-export function ModelPanel({ model, output, original, simple = false, compact = false }) {
-  const split = simple ? null : readSplit(original, output?.texto_modelo);
+export function ModelPanel({ model, output, simple = false, compact = false }) {
   return (
     <article className="panel" style={{ '--edge': `color-mix(in srgb, ${model.color} 45%, var(--color-line))`, '--c': model.color }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -67,19 +66,6 @@ export function ModelPanel({ model, output, original, simple = false, compact = 
           </div>
           {simple && !compact && <p className="label" style={{ margin: '0 0 10px' }}>Probabilidad de ser falsa</p>}
           <SegmentBar value={model.value} color={model.color} />
-          {!simple && (
-            <p className="label" style={{ margin: '12px 0 0' }}>
-              {`${model.level}${output?.tokens_leidos ? ` · ${output.tokens_leidos} ${model.key === 'mbert' ? 'subpalabras' : 'palabras'} leídas` : ''}`}
-            </p>
-          )}
-          {split && (
-            <details style={{ marginTop: 12 }}>
-              <summary className="text-link">Ver el texto que leyó</summary>
-              <p className="read-text">{split.read}<span className="rest">{split.rest}</span></p>
-              {split.rest && <p className="label" style={{ margin: '8px 0 0' }}>En gris: lo que quedó fuera del límite de este modelo.</p>}
-              {split.cleaned && <p className="label" style={{ margin: '8px 0 0' }}>No tuvo en cuenta nombres de medios, firmas ni enlaces.</p>}
-            </details>
-          )}
         </>
       ) : <p className="muted" style={{ margin: '16px 0 0' }}>No disponible: este modelo no respondió en este análisis.</p>}
     </article>
@@ -117,13 +103,13 @@ function SourceGroup({ title, sources, note = null, compact = false }) {
 // Comprobación en fuentes. `footer` es para lo que solo ve el administrador
 // (intentos, causa de la falla y el botón de reintento). En el detalle público (`simple`) se ve
 // apagada mientras no haya verificación.
-export function WebPanel({ verification, footer = null, simple = false, prominent = false }) {
+export function WebPanel({ verification, footer = null, simple = false, prominent = false, small = false }) {
   const color = CRITERIA.web.color;
   const { sources, groups } = verification;
   const off = simple && verification.state === 'none';
   const done = verification.state === 'done';
   return (
-    <article className={`panel verify${off ? ' panel--off' : ''}${prominent ? ' verify--main panel--mark' : ''}`} style={{ '--edge': `color-mix(in srgb, ${color} ${off ? 20 : prominent ? 70 : 45}%, var(--color-line))`, '--c': color }}>
+    <article className={`panel verify${off ? ' panel--off' : ''}${prominent ? ' verify--main panel--mark' : ''}${small ? ' verify--small' : ''}`} style={{ '--edge': `color-mix(in srgb, ${color} ${off ? 20 : prominent ? 70 : 45}%, var(--color-line))`, '--c': color }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <CriterionIcon name="web" />
         <div style={{ minWidth: 0, flex: 1 }}>

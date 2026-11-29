@@ -325,6 +325,10 @@ a.source:hover { text-decoration: underline; text-underline-offset: 3px; }
 .verify-state { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: .06em; line-height: 1.15; text-transform: uppercase; color: var(--tone); }
 .verify-state svg { flex: none; width: 30px; height: 30px; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--tone) 45%, transparent)); }
 .verify-phrase { margin: 0; font-size: 16px; }
+.verify--small .verify-state { gap: 8px; margin: 12px 0 6px; font-size: 15px; }
+.verify--small .verify-state svg { width: 20px; height: 20px; }
+.verify--small .verify-phrase { font-size: 14px; }
+.verify--small .verify-wait { margin-top: 12px; font-size: 14px; }
 .verify-wait { margin: 16px 0 0; font-family: var(--font-mono); font-size: 16px; color: var(--color-muted); }
 .stance { justify-self: start; }
 .stance--confirma { --tag: var(--color-real); }
@@ -383,6 +387,10 @@ a.source:hover { text-decoration: underline; text-underline-offset: 3px; }
 .cases { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .case-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .case-row { display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; gap: 10px; width: 100%; padding: 10px 12px 10px 0; border: 1px solid var(--color-line); background: var(--color-panel); color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.case-row > span { min-width: 0; }
+.case-row .case-chips .tag, .card-meta .tag { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.case-row .side { max-width: 96px; overflow-wrap: anywhere; text-align: right; }
+.review-line { margin: 0 0 16px; font-size: 13px; color: var(--color-muted); }
 .case-row::before { content: ''; background: var(--tone); }
 .case-row:hover { border-color: var(--color-line-2); }
 .case-row[aria-current='true'] { border-color: var(--accent); background: var(--color-panel-2); }
