@@ -9,7 +9,7 @@ function NoticeRow({ notice, index, expanded, onToggle, onOpenResult }) {
   const panelId = `notice-panel-${shown.id}`;
   return <li className="history-item notice-item" style={{ '--i': Math.min(index % 20, 10) }}>
     <button type="button" className={`notice-row${shown.unread ? ' notice-row--unread' : ''}`} aria-expanded={expanded} aria-controls={panelId} onClick={() => onToggle(shown.id)}>
-      <span className={`notice-icon notice-icon--${shown.kind}`} aria-hidden="true">{shown.kind === 'admin' ? 'ADM' : 'LLM'}</span>
+      <span className={`notice-icon notice-icon--${shown.kind}`} aria-hidden="true">{shown.kind === 'admin' ? 'ADM' : 'SIS'}</span>
       <span className="min-w-0 flex-1 text-left">
         <span className="history-date">{shown.day}{shown.unread && <span className="notice-unread-text"> · Sin leer</span>}</span>
         <span className="notice-title mt-1 block text-sm leading-5 text-ink">{shown.title}</span>

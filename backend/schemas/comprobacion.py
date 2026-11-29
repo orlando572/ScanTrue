@@ -9,8 +9,10 @@ from pydantic import BaseModel
 class Comprobacion(BaseModel):
     estado: Literal["pendiente", "comprobada_llm", "comprobada_admin", "no_comprobada"] = "pendiente"
     fecha: datetime | None = None
+    # Los cuatro valores del verificador y sus nombres viejos (registros ya guardados).
     conclusion_llm: Literal[
-        "respaldada", "contradicha", "fuera_de_contexto", "evidencia_insuficiente"
+        "verdadera", "falsa", "enganosa", "no_comprobada",
+        "respaldada", "contradicha", "fuera_de_contexto", "evidencia_insuficiente",
     ] | None = None
     resumen_llm: str | None = None
     decision_admin: Literal["aprobado", "corregido"] | None = None

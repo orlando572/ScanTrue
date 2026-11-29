@@ -9,7 +9,7 @@ export { formatDate, presentResultLevel };
 export const CRITERIA = {
   bilstm: { name: 'BiLSTM', color: 'var(--color-acid)', role: 'Red recurrente: lee el texto palabra por palabra.' },
   mbert: { name: 'BETO', color: 'var(--color-violet)', role: 'Transformer en español: lee el texto en contexto.' },
-  web: { name: 'Fuentes de internet', color: 'var(--color-blue)', role: 'Busca la noticia en fuentes de internet.' },
+  web: { name: 'Verificación en fuentes', color: 'var(--color-blue)', role: 'Busca la noticia en sitios de confianza y contrasta lo que encuentra.' },
 };
 
 const AGREEMENT = {
@@ -61,10 +61,10 @@ const FAILED_LABEL = 'No pudimos comprobarlo ahora. Intentaremos después.';
 
 // Causas guardadas en `ultimo_error` (solo las ve el administrador).
 const FAILURE_REASONS = {
-  llm_no_disponible: 'El servidor del LLM no respondió',
-  tiempo_agotado: 'El LLM tardó demasiado',
-  no_autorizado: 'El LLM rechazó la clave de API',
-  salida_invalida: 'El LLM respondió algo que no se pudo usar',
+  llm_no_disponible: 'El servidor del verificador no respondió',
+  tiempo_agotado: 'El verificador tardó demasiado',
+  no_autorizado: 'El verificador rechazó la clave de API',
+  salida_invalida: 'El verificador respondió algo que no se pudo usar',
   busqueda_fallida: 'La búsqueda web falló',
   busqueda_no_autorizada: 'La búsqueda web rechazó la clave de API',
   busqueda_cupo_agotado: 'Se agotó el cupo de la búsqueda web',
@@ -205,6 +205,14 @@ export function presentVotes(item) {
   };
 }
 
+// Resultado de un modelo con una sola palabra: «Falsa» o «Verdadera». Lo usan la web pública y el
+// panel; acepta `real` y `verdadera` como la clase verdadera. Sin clasificación devuelve null.
+export function modelLabel(classification) {
+  if (classification === 'falsa') return 'Falsa';
+  if (classification === 'real' || classification === 'verdadera') return 'Verdadera';
+  return null;
+}
+
 export function presentAnalysis(item) {
   const level = presentResultLevel(item?.probabilidad_falsa);
   const { models } = presentBreakdown(item);
@@ -291,9 +299,9 @@ export const CASE_CUTS = {
 // Estado de la comprobación (issue #20): `comprobacion` lo calcula el backend. Devuelve null
 // si el campo no viene (APIs viejas), para no mostrar nada.
 const COMPROBACION = {
-  pendiente: { label: 'Pendiente de comprobar', tone: null, icon: 'question' },
-  comprobada_llm: { label: 'Comprobada por el LLM', tone: 'ok', icon: 'check' },
-  comprobada_admin: { label: 'Comprobada por un administrador', tone: 'ok', icon: 'check' },
+  pendiente: { label: 'Pendiente de verificar', tone: null, icon: 'question' },
+  comprobada_llm: { label: 'Verificada', tone: 'ok', icon: 'check' },
+  comprobada_admin: { label: 'Verificada por el equipo', tone: 'ok', icon: 'check' },
   no_comprobada: { label: 'No se pudo comprobar', tone: 'warn', icon: 'alert' },
 };
 

@@ -71,11 +71,16 @@ class ComprobacionTests(unittest.TestCase):
         copy = {**done(), "copiada_de": str(uuid4())}
         self.assertEqual(build_comprobacion(copy, None).fecha.isoformat(), T_LLM)
 
-    def test_conclusion_antigua_cuenta_como_comprobada_sin_conclusion(self):
-        for old in ("verdadera", "falsa", "enganosa", "no_comprobada"):
-            state = build_comprobacion(done(old), None)
+    def test_acepta_las_conclusiones_nuevas_y_las_viejas(self):
+        for value in ("verdadera", "falsa", "enganosa", "no_comprobada", "respaldada", "contradicha"):
+            state = build_comprobacion(done(value), None)
             self.assertEqual(state.estado, "comprobada_llm")
-            self.assertIsNone(state.conclusion_llm)
+            self.assertEqual(state.conclusion_llm, value)
+
+    def test_conclusion_desconocida_cuenta_como_comprobada_sin_conclusion(self):
+        state = build_comprobacion(done("v1_antigua"), None)
+        self.assertEqual(state.estado, "comprobada_llm")
+        self.assertIsNone(state.conclusion_llm)
 
     def test_fallida_es_no_comprobada(self):
         state = build_comprobacion({"estado": "fallida", "conclusion": None}, None)
@@ -513,7 +518,7 @@ class NotifierTests(unittest.TestCase):
         payload = __import__("json").loads(self.send.call_args.kwargs["data"])
         self.assertEqual(payload, {
             "aviso_id": str(notice_id), "analisis_id": str(self.analysis), "tipo": "comprobada_llm",
-            "titulo": "Tu noticia fue comprobada por el LLM", "cuerpo": "Las fuentes la contradicen",
+            "titulo": "Tu noticia fue verificada", "cuerpo": "Es falsa según las fuentes",
             "no_leidos": 1,
         })
         self.assertTrue(self.repository.subscriptions[FCM].get("tocada"))
@@ -529,8 +534,8 @@ class NotifierTests(unittest.TestCase):
         self.assertEqual(self.repository.notices[first]["huella"], "admin:aprobado:falsa")
         self.assertEqual(self.repository.notices[second]["huella"], "admin:corregido:real")
         data = [__import__("json").loads(c.kwargs["data"]) for c in self.send.call_args_list]
-        self.assertEqual([d["cuerpo"] for d in data], ["Confirmó que es falsa", "Corrigió la etiqueta a real"])
-        self.assertEqual(data[0]["titulo"], "Un administrador revisó tu noticia")
+        self.assertEqual([d["cuerpo"] for d in data], ["Es falsa según el equipo", "Es verdadera según el equipo"])
+        self.assertEqual(data[0]["titulo"], "El equipo revisó tu noticia")
 
     def test_descartado_no_avisa(self):
         self.assertIsNone(self.notifier.admin_reviewed(self.analysis, "descartado", None))
@@ -575,9 +580,15 @@ class NotifierTests(unittest.TestCase):
             self.assertIsNotNone(self.notifier.llm_verified(uuid4(), "respaldada"))
 
     def test_textos(self):
-        self.assertEqual(notice_body("llm:fuera_de_contexto"), "Está fuera de contexto")
-        self.assertEqual(notice_body("llm:evidencia_insuficiente"), "No hay suficientes fuentes")
-        self.assertIn("comprobación", notice_body("llm:no_comprobada"))
+        self.assertEqual(notice_body("llm:fuera_de_contexto"), "Es engañosa según las fuentes")
+        self.assertEqual(notice_body("llm:enganosa"), "Es engañosa según las fuentes")
+        self.assertEqual(notice_body("llm:respaldada"), "Es verdadera según las fuentes")
+        self.assertEqual(notice_body("llm:falsa"), "Es falsa según las fuentes")
+        self.assertEqual(notice_body("llm:evidencia_insuficiente"), "No se pudo comprobar")
+        self.assertEqual(notice_body("llm:no_comprobada"), "No se pudo comprobar")
+        self.assertEqual(notice_body("admin:aprobado:falsa"), "Es falsa según el equipo")
+        self.assertEqual(notice_body("admin:corregido:real"), "Es verdadera según el equipo")
+        self.assertIn("verificada", notice_body("llm:completada"))
 
 
 class QueueRepository:

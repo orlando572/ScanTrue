@@ -20,15 +20,15 @@ export function formatDay(value) {
 }
 
 const checkLabels = {
-  pendiente: 'Pendiente de comprobar',
-  comprobada_llm: 'Comprobada por el LLM',
-  comprobada_admin: 'Comprobada por un administrador',
+  pendiente: 'Pendiente de verificar',
+  comprobada_llm: 'Verificada',
+  comprobada_admin: 'Verificada por el equipo',
   no_comprobada: 'No se pudo comprobar',
 };
 const checkAuthors = {
-  pendiente: 'Aún sin comprobar',
-  comprobada_llm: 'El LLM',
-  comprobada_admin: 'Un administrador',
+  pendiente: 'Aún sin verificar',
+  comprobada_llm: 'Las fuentes',
+  comprobada_admin: 'El equipo',
   no_comprobada: 'Nadie: no se pudo comprobar',
 };
 // Etiqueta de estado de la comprobación. Sin el campo (API anterior) no se muestra nada.
@@ -53,7 +53,7 @@ export function presentCheckDetail(check) {
     author: checkAuthors[check.estado],
     date: check.fecha ? formatDate(check.fecha) : null,
     conclusion: admin ? adminPhrase(check) : llmConclusion,
-    // Con revisión de un administrador, la opinión del LLM se conserva como dato aparte.
+    // Con revisión del equipo, la opinión de las fuentes se conserva como dato aparte.
     llmConclusion: admin ? llmConclusion : null,
     summary: text(check.resumen_llm),
   };
