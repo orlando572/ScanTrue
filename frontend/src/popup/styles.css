@@ -281,6 +281,21 @@ html:has(body.in-panel), body.in-panel { overflow-x: clip; }
   .console-header .icon-button { width: 32px; height: 32px; }
 }
 
+/* Panel lateral angosto (360–400 px con el zoom de 1,12, o menos de 360 sin zoom): la marca y la
+   navegación se compactan más para que el icono de historial no quede pegado a «SCAN//TRUE». */
+@media (max-width: 400px) {
+  .console-header > div:first-child { padding-inline: 12px; }
+  .console-header nav { gap: 2px; }
+  .console-header .icon-button { width: 30px; }
+  .brand-button { gap: 6px; padding-right: 0; }
+  .brand-mark { width: 22px; height: 22px; }
+  .brand-word { font-size: 12px; letter-spacing: .05em; }
+  .brand-sub { letter-spacing: .06em; }
+}
+@media (max-width: 330px) {
+  .brand-sub { display: none; }
+}
+
 /* Accesos de la cabecera: iconos planos; el de la vista abierta, en el acento y subrayado. */
 .icon-button {
   position: relative;
