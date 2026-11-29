@@ -27,17 +27,21 @@ test('una comprobada sin fecha no inventa una', () => {
 
 test('el historial lleva el estado de cada análisis', () => {
   const item = presentHistoryItem({ id: 'a', comprobacion: { estado: 'comprobada_llm', fecha: '2026-11-28T15:04:05Z' } });
-  assert.match(item.status.label, /^Verificada · /);
+  assert.equal(item.status.label, 'Verificada');
+  assert.equal(item.status.state, 'comprobada_llm');
+  const admin = presentHistoryItem({ id: 'b', comprobacion: { estado: 'comprobada_admin', fecha: '2026-11-28T15:04:05Z' } });
+  assert.equal(admin.status.label, 'Verificada por el equipo');
 });
 
-test('el bloque Comprobación del detalle: quién, fecha, conclusión y resumen', () => {
+test('el bloque Comprobación del detalle: etiqueta, fecha, conclusión y resumen', () => {
   const llm = presentCheckDetail({ estado: 'comprobada_llm', fecha: '2026-11-28T15:04:05Z', conclusion_llm: 'respaldada', resumen_llm: ' Hay dos fuentes. ' });
-  assert.equal(llm.author, 'Las fuentes');
+  assert.equal(llm.label, 'Verificada');
+  assert.equal('author' in llm, false);
   assert.equal(llm.conclusion, 'Es verdadera según las fuentes');
   assert.equal(llm.summary, 'Hay dos fuentes.');
   assert.ok(llm.date);
   const admin = presentCheckDetail({ estado: 'comprobada_admin', fecha: '2026-11-28T15:04:05Z', decision_admin: 'aprobado', etiqueta_admin: 'falsa', conclusion_llm: 'contradicha' });
-  assert.equal(admin.author, 'El equipo');
+  assert.equal(admin.label, 'Verificada por el equipo');
   assert.equal(admin.conclusion, 'Es falsa según el equipo');
   assert.equal(admin.llmConclusion, 'Es falsa según las fuentes');
   const pending = presentCheckDetail({ estado: 'pendiente', fecha: null });

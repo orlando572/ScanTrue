@@ -1,5 +1,5 @@
 import { formatDate, formatDay } from './history-presentation.js';
-import { noticeTitle, resultPhrase } from '../shared/notices.js';
+import { resultPhrase } from '../shared/notices.js';
 
 export { badgeTextFor as unreadBadgeText } from '../shared/notices.js';
 
@@ -15,22 +15,16 @@ export function bellLabel(count) {
 
 export function presentNotice(notice) {
   const admin = notice?.tipo === 'comprobada_admin';
-  const check = notice?.comprobacion ?? null;
   const preview = typeof notice?.vista_previa === 'string' && notice.vista_previa.trim() ? notice.vista_previa.trim() : null;
-  const summary = typeof check?.resumen_llm === 'string' && check.resumen_llm.trim() ? check.resumen_llm.trim() : null;
   return {
     id: notice?.id,
     analysisId: typeof notice?.analisis_id === 'string' ? notice.analisis_id : null,
     kind: admin ? 'admin' : 'llm',
-    kindLabel: admin ? 'Equipo' : 'Fuentes',
-    title: noticeTitle(admin ? 'comprobada_admin' : 'comprobada_llm'),
     preview: preview ?? 'Noticia analizada',
     day: formatDay(notice?.creado_en),
-    dateTime: formatDate(notice?.creado_en),
     unread: notice?.leido !== true,
-    // Resultado breve («Es falsa según las fuentes» / «según el equipo»); el resumen solo si lo hizo el sistema.
-    conclusion: resultPhrase({ tipo: notice?.tipo, check }),
-    summary: admin ? null : summary,
+    // Resultado breve («Es falsa según las fuentes» / «según el equipo»): es lo que dice el aviso.
+    conclusion: resultPhrase({ tipo: notice?.tipo, check: notice?.comprobacion ?? null }),
   };
 }
 
@@ -43,18 +37,12 @@ export function appendUniqueNotices(previous, incoming) {
   })];
 }
 
-// Fila desplegable: una abierta a la vez. Abrir un aviso sin leer lo marca como leído y lo
-// avisa en `markedRead` para que el panel lo confirme con el servidor.
-export function expandNotice(state, id, { toggle = true } = {}) {
-  const target = state.items.find((item) => item.id === id);
-  if (!target) return { ...state, markedRead: null };
-  if (toggle && state.expandedId === id) return { ...state, expandedId: null, markedRead: null };
-  const unread = target.leido !== true;
-  return {
-    items: unread ? state.items.map((item) => (item.id === id ? { ...item, leido: true } : item)) : state.items,
-    expandedId: id,
-    markedRead: unread ? id : null,
-  };
+// Abrir un aviso lo marca como leído: `markedRead` lleva su id (solo si estaba sin leer) para que
+// el panel lo confirme con el servidor. Un id desconocido no cambia nada.
+export function openNotice(items, id) {
+  const target = items.find((item) => item.id === id);
+  if (!target || target.leido === true) return { items, markedRead: null };
+  return { items: items.map((item) => (item.id === id ? { ...item, leido: true } : item)), markedRead: id };
 }
 
 export function revertRead(items, id) {
