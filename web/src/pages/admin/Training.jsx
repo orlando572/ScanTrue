@@ -478,6 +478,8 @@ export default function Training() {
   const [action, setAction] = useState({ busy: false, error: null });
   const listRef = useRef(list);
   listRef.current = list;
+  const runRef = useRef(null);
+  const [scrollTick, setScrollTick] = useState(0);
 
   const active = list.data?.activo ?? null;
   const shownId = selected ?? active?.id ?? list.data?.entrenamientos?.[0]?.id ?? null;
@@ -519,9 +521,20 @@ export default function Training() {
       const created = await adminApi('/admin/entrenamientos', { method: 'POST', body: payload, timeout: 120_000 });
       setSelected(created.id);
       setJob(created);
+      setScrollTick((tick) => tick + 1);
       list.reload();
       setAction({ busy: false, error: null });
     } catch (error) { setAction({ busy: false, error }); }
+  }
+
+  // Tras pintar el bloque de progreso (al entrenar o al pulsar «Ver») se sube hasta él.
+  useEffect(() => {
+    if (scrollTick > 0) runRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [scrollTick, shownId]);
+
+  function select(id) {
+    setSelected(id);
+    setScrollTick((tick) => tick + 1);
   }
 
   async function cancel() {
@@ -545,10 +558,10 @@ export default function Training() {
       <h1 className="display h-page" style={{ margin: 0 }}>Entrenamiento</h1>
 
       {action.error && <p className="alert" role="alert" style={{ margin: 0 }}>{action.error.message}</p>}
-      {shown && <RunPanel key={shown.id} job={shown} busy={action.busy} onCancel={cancel} />}
+      {shown && <div ref={runRef} className="scroll-anchor"><RunPanel key={shown.id} job={shown} busy={action.busy} onCancel={cancel} /></div>}
       {options.data && <TrainForm options={options.data} busy={action.busy} disabled={Boolean(active)} onStart={start} />}
       {jobs.length > 0
-        ? <History jobs={jobs} selected={shownId} onSelect={setSelected} />
+        ? <History jobs={jobs} selected={shownId} onSelect={select} />
         : <Empty title="Sin entrenamientos">Lanza el primero con el formulario de arriba.</Empty>}
     </div>
   );

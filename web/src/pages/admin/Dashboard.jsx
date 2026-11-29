@@ -176,7 +176,7 @@ export default function Dashboard() {
           {data.por_dia.length > 0 ? (
             <>
               <div className="days" role="img" aria-label={`Análisis por día en los últimos 30 días; máximo ${peak} en un día`}>
-                {data.por_dia.map((day) => <i key={day.dia} title={`${day.dia}: ${day.n}`} style={{ height: `${(day.n / peak) * 100}%` }} />)}
+                {data.por_dia.map((day) => <i key={day.dia} tabIndex={0} data-tip={`${day.dia}: ${day.n}`} aria-label={`${day.dia}: ${day.n}`} style={{ height: `${(day.n / peak) * 100}%` }} />)}
               </div>
               <p className="label" style={{ margin: '10px 0 0', display: 'flex', justifyContent: 'space-between' }}>
                 <span>{data.por_dia[0].dia}</span><span>{data.por_dia.at(-1).dia}</span>

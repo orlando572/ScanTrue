@@ -538,3 +538,15 @@ table.data tr[aria-current='true'] td { background: var(--color-panel-2); }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* T5: contraseña visible, aviso instantáneo en las barras del panel, ancla del entrenamiento y proveedor en uso */
+.password-field { position: relative; display: block; }
+.password-field .input { padding-right: 52px; }
+.password-toggle { position: absolute; inset-block: 0; right: 4px; display: grid; width: 40px; margin-block: 4px; place-items: center; border: 0; background: transparent; color: var(--accent); cursor: pointer; }
+.password-toggle:hover { background: var(--color-panel-2); }
+.password-toggle svg { width: 20px; height: 20px; }
+.days i { position: relative; }
+.days i[data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 4px 8px; border: 1px solid var(--color-line-2); background: var(--color-panel-2); color: var(--color-ink); font-family: var(--font-mono); font-size: 11px; white-space: nowrap; pointer-events: none; opacity: 0; z-index: 5; }
+.days i[data-tip]:hover::after, .days i[data-tip]:focus-visible::after { opacity: 1; }
+.scroll-anchor { scroll-margin-top: 72px; }
+.llm-current strong { font-family: var(--font-mono); color: var(--color-acid); font-weight: 400; }
