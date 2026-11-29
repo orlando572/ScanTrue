@@ -103,7 +103,7 @@ export default function HistoryDetailScreen({ id, backLabel = 'Volver al histori
           <div><dt>Comprobó</dt><dd>{shown.check.author}</dd></div>
           {shown.check.date && <div><dt>Fecha</dt><dd>{shown.check.date}</dd></div>}
           {shown.check.conclusion && <div><dt>Conclusión</dt><dd>{shown.check.conclusion}</dd></div>}
-          {shown.check.llmConclusion && <div><dt>Según el LLM</dt><dd>{shown.check.llmConclusion}</dd></div>}
+          {shown.check.llmConclusion && <div><dt>Según las fuentes</dt><dd>{shown.check.llmConclusion}</dd></div>}
         </dl>
         {shown.check.summary && <p className="mt-3 text-[12px] leading-[18px] text-muted">{shown.check.summary}</p>}
       </div>}

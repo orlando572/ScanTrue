@@ -1,5 +1,5 @@
 import { formatDate, formatDay } from './history-presentation.js';
-import { adminPhrase, llmPhrase, noticeTitle } from '../shared/notices.js';
+import { noticeTitle, resultPhrase } from '../shared/notices.js';
 
 export { badgeTextFor as unreadBadgeText } from '../shared/notices.js';
 
@@ -22,14 +22,14 @@ export function presentNotice(notice) {
     id: notice?.id,
     analysisId: typeof notice?.analisis_id === 'string' ? notice.analisis_id : null,
     kind: admin ? 'admin' : 'llm',
-    kindLabel: admin ? 'Administrador' : 'LLM',
+    kindLabel: admin ? 'Equipo' : 'Fuentes',
     title: noticeTitle(admin ? 'comprobada_admin' : 'comprobada_llm'),
     preview: preview ?? 'Noticia analizada',
     day: formatDay(notice?.creado_en),
     dateTime: formatDate(notice?.creado_en),
     unread: notice?.leido !== true,
-    // Aviso del LLM: la frase de la conclusión y el resumen. Aviso del administrador: su decisión.
-    conclusion: admin ? adminPhrase(check) : (llmPhrase(check?.conclusion_llm) ?? 'El LLM terminó la comprobación'),
+    // Resultado breve («Es falsa según las fuentes» / «según el equipo»); el resumen solo si lo hizo el sistema.
+    conclusion: resultPhrase({ tipo: notice?.tipo, check }),
     summary: admin ? null : summary,
   };
 }

@@ -6,8 +6,11 @@ tal como las devuelve PostgREST. Reglas en docs/avisos/contrato_issue_20.md, sec
 
 from backend.schemas.comprobacion import Comprobacion
 
-# Conclusiones de la verificación actual; las antiguas (v1) cuentan como comprobada pero no se muestran.
-LLM_CONCLUSIONS = ("respaldada", "contradicha", "fuera_de_contexto", "evidencia_insuficiente")
+# Conclusiones del verificador (nuevas y viejas); cualquier otro valor cuenta como comprobada pero no se muestra.
+LLM_CONCLUSIONS = (
+    "verdadera", "falsa", "enganosa", "no_comprobada",
+    "respaldada", "contradicha", "fuera_de_contexto", "evidencia_insuficiente",
+)
 # Una revisión «descartado» no cuenta.
 ADMIN_DECISIONS = ("aprobado", "corregido")
 

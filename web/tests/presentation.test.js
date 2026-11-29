@@ -165,7 +165,7 @@ test('el seguimiento explica la falla y dice cuándo se puede reintentar', () =>
     iniciado_en: '2026-11-15T10:00:00Z', terminado_en: '2026-11-15T10:00:42Z',
   });
   assert.equal(failed.attempts, 3);
-  assert.equal(failed.reason, 'El servidor del LLM no respondió');
+  assert.equal(failed.reason, 'El servidor del verificador no respondió');
   assert.equal(failed.seconds, 42);
   assert.equal(failed.canRetry, true);
   const waiting = presentTracking({ estado: 'pendiente' }, { intentos: 1, proximo_intento: '2026-11-15T10:05:00Z' });
@@ -216,13 +216,13 @@ test('presentComprobacion muestra los cuatro estados con su fecha', async () => 
   const { presentComprobacion } = await import('../src/lib/presentation.js');
   const fecha = '2026-11-28T15:04:05Z';
   const llm = presentComprobacion({ estado: 'comprobada_llm', fecha });
-  assert.equal(llm.label, 'Comprobada por el LLM');
+  assert.equal(llm.label, 'Verificada');
   assert.equal(llm.tone, 'ok');
   assert.ok(llm.date);
-  assert.equal(llm.text, `Comprobada por el LLM · ${llm.date}`);
+  assert.equal(llm.text, `Verificada · ${llm.date}`);
   const admin = presentComprobacion({ estado: 'comprobada_admin', fecha });
-  assert.equal(admin.text, `Comprobada por un administrador · ${admin.date}`);
-  assert.equal(presentComprobacion({ estado: 'pendiente', fecha: null }).text, 'Pendiente de comprobar');
+  assert.equal(admin.text, `Verificada por el equipo · ${admin.date}`);
+  assert.equal(presentComprobacion({ estado: 'pendiente', fecha: null }).text, 'Pendiente de verificar');
   const fail = presentComprobacion({ estado: 'no_comprobada', fecha: null });
   assert.equal(fail.text, 'No se pudo comprobar');
   assert.equal(fail.date, null);
@@ -231,5 +231,24 @@ test('presentComprobacion muestra los cuatro estados con su fecha', async () => 
 test('presentComprobacion devuelve null si el campo falta o es desconocido', async () => {
   const { presentComprobacion } = await import('../src/lib/presentation.js');
   for (const value of [undefined, null, {}, { estado: 'otro' }]) assert.equal(presentComprobacion(value), null);
-  assert.equal(presentComprobacion({ estado: 'comprobada_llm', fecha: null }).text, 'Comprobada por el LLM');
+  assert.equal(presentComprobacion({ estado: 'comprobada_llm', fecha: null }).text, 'Verificada');
+});
+
+test('el verificador se llama «Verificación en fuentes» y ningún texto de presentación dice LLM', async () => {
+  const { CRITERIA, presentComprobacion } = await import('../src/lib/presentation.js');
+  assert.equal(CRITERIA.web.name, 'Verificación en fuentes');
+  const visible = [
+    CRITERIA.web.name, CRITERIA.web.role,
+    ...['pendiente', 'comprobada_llm', 'comprobada_admin', 'no_comprobada'].map((estado) => presentComprobacion({ estado, fecha: null }).text),
+  ];
+  visible.forEach((value) => assert.doesNotMatch(value, /LLM/));
+});
+
+test('modelLabel dice solo «Falsa» o «Verdadera»', async () => {
+  const { modelLabel } = await import('../src/lib/presentation.js');
+  assert.equal(modelLabel('falsa'), 'Falsa');
+  assert.equal(modelLabel('real'), 'Verdadera');
+  assert.equal(modelLabel('verdadera'), 'Verdadera');
+  assert.equal(modelLabel(null), null);
+  assert.equal(modelLabel(undefined), null);
 });
