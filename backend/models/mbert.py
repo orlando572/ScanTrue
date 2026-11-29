@@ -105,6 +105,26 @@ class MbertPredictor:
                 logits = self.model(**encoded).logits.float()[0]
         return float((logits[1] - logits[0]).item()), tokens_read
 
+    def margins(self, texts: list[str], batch_size: int = 32) -> list[float]:
+        """`logit_falsa − logit_real` sin calibrar de varios textos, por lotes (resaltado de palabras)."""
+        values: list[float] = []
+        for start in range(0, len(texts), batch_size):
+            encoded = self.text_policy.tokenizer(
+                texts[start : start + batch_size], truncation=True,
+                max_length=self.text_policy.max_len, padding=True, return_tensors="pt",
+            )
+            encoded = {name: value.to(self.device) for name, value in encoded.items()}
+            with torch.inference_mode():
+                autocast = (
+                    torch.autocast("cuda", dtype=torch.bfloat16)
+                    if self.device.type == "cuda" and torch.cuda.is_bf16_supported()
+                    else nullcontext()
+                )
+                with autocast:
+                    logits = self.model(**encoded).logits.float()
+            values.extend((logits[:, 1] - logits[:, 0]).cpu().tolist())
+        return values
+
     def predict(self, text: str) -> dict[str, str | float | int]:
         margin, tokens_read = self.margin(text)
         probability_fake = calibrated_probability(margin, self.contract.temperature)

@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from backend.api.admin_routes import router as admin_router
+from backend.api.highlight_routes import router as highlight_router
 from backend.api.history_routes import router as history_router
 from backend.api.blockchain_routes import router as blockchain_router
 from backend.api.identity_routes import router as identity_router
@@ -164,6 +165,7 @@ app.include_router(metrics_router)
 app.include_router(blockchain_router)
 app.include_router(public_router)
 app.include_router(vote_router)
+app.include_router(highlight_router)
 app.include_router(admin_router)
 # La web (web/) llama a la API desde el navegador; la extensión usa sus permisos de host.
 app.add_middleware(

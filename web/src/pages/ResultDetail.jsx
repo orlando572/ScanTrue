@@ -5,6 +5,7 @@ import {
   CriterionIcon, Dial, Fragments, Source, Spectrum, StatusTags,
 } from '../components/Analysis.jsx';
 import { ErrorState, Icon, Loader, SegmentBar } from '../components/ui.jsx';
+import HighlightedText from '../components/HighlightedText.jsx';
 import { publicApi } from '../lib/api.js';
 import { useLoad } from '../lib/hooks.js';
 import { CRITERIA, percent, presentAnalysis, presentComprobacion, presentDiscrepancy, readSplit } from '../lib/presentation.js';
@@ -274,6 +275,7 @@ export default function ResultDetail() {
           <p className="muted" style={{ margin: '16px 0 0', fontSize: 13 }}>
             Es una estimación a partir de la forma en que está escrito el texto. No comprueba si los hechos son ciertos.
           </p>
+          <AgreementVote analysisId={id} />
         </section>
 
         <section className="panel panel--accent detail-text">
@@ -292,10 +294,7 @@ export default function ResultDetail() {
             </p>
           )}
           <Fragments fragments={view.fragments} />
-          {/* La pregunta va al fondo de la tarjeta del texto, aunque el texto sea corto. */}
-          <div className="detail-vote">
-            <AgreementVote analysisId={id} />
-          </div>
+          <HighlightedText analysisId={id} />
         </section>
       </div>
 

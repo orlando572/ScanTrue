@@ -1,5 +1,6 @@
 import { clearCompletedAnalysis, getAnalysisOperation, startAnalysis } from './analysis.js';
 import { deleteHistoryDetail, getHistoryDetail, listHistory } from './history.js';
+import { getHighlight } from './highlight.js';
 import { getMyVote, sendVote } from './votes.js';
 import { getPublishedMetrics } from './metrics.js';
 import { closeAccountSession, getAccountState, loginAccount, registerAccount } from './account.js';
@@ -178,6 +179,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendVote(message.id, message.agree)
       .then((vote) => sendResponse({ ok: true, vote }))
       .catch((error) => sendResponse({ ok: false, error: error?.message ?? 'No pudimos guardar tu voto.' }));
+    return true;
+  }
+
+  if (message?.type === 'GET_HIGHLIGHT' && !sender.tab) {
+    getHighlight(message.id)
+      .then((highlight) => sendResponse({ ok: true, highlight }))
+      .catch((error) => sendResponse({ ok: false, status: error?.status, error: error?.message ?? 'No pudimos resaltar las palabras.' }));
     return true;
   }
 
