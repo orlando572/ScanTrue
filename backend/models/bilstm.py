@@ -103,6 +103,10 @@ class BilstmPredictor:
             "tokens_leidos": min(len(words), self.max_len),
         }
 
+    def margins(self, texts: list[str]) -> list[float]:
+        """`logit_falsa − logit_real` sin calibrar de varios textos (resaltado de palabras)."""
+        return predict_logits(self.model, self.vocab, self.max_len, self.device, texts)
+
     @staticmethod
     def tokenize(text: str) -> list[str]:
         """Expone el tokenizador exacto del entrenamiento para validar entradas."""
