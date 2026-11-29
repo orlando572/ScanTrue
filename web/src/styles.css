@@ -233,6 +233,14 @@ a.source:hover { text-decoration: underline; text-underline-offset: 3px; }
 .verdict .pct { font-family: var(--font-mono); font-size: 44px; line-height: 1; color: var(--tone); text-shadow: 0 0 18px color-mix(in srgb, var(--tone) 45%, transparent); font-variant-numeric: tabular-nums; }
 .verdict .pct small { font-size: 18px; }
 .verdict .lvl { font-family: var(--font-display); font-size: 12px; font-weight: 700; line-height: 1.25; letter-spacing: .06em; text-transform: uppercase; color: var(--tone); }
+.verdict .lvl-col { display: grid; justify-items: start; gap: 6px; min-width: 0; }
+.verdict .lvl-col .tag { white-space: nowrap; }
+/* Verificación en fuentes en la tarjeta: bloque propio, con el color de su conclusión. */
+.verify-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent); border-left: 3px solid var(--tone); background: color-mix(in srgb, var(--tone) 8%, transparent); }
+.verify-line .label { white-space: nowrap; color: var(--color-blue); }
+.verify-line b { font-family: var(--font-display); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--tone); }
+.verify-line.is-off { border-color: var(--color-line-2); background: transparent; }
+.verify-line.is-off b { font-family: var(--font-mono); font-weight: 400; text-transform: none; color: var(--color-muted); }
 
 .spectrum { position: relative; height: 34px; }
 .spectrum-track { position: absolute; top: 14px; right: 0; left: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; height: 6px; }
@@ -250,7 +258,7 @@ a.source:hover { text-decoration: underline; text-underline-offset: 3px; }
 .criteria .off { color: #6a6a78; }
 .criteria li.is-off .led { opacity: .4; }
 .criteria li.is-off > span:first-of-type { color: var(--color-muted); }
-.card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 /* Toda la tarjeta lleva al detalle (.card-hit); el botón y el enlace al medio quedan por encima.
    Los hijos sin z-index propio no crean capas, así la capa cubre todo el contenido. */
 .card > * { z-index: auto; }

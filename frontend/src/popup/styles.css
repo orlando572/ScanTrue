@@ -74,12 +74,17 @@ body {
   zoom: var(--ui-zoom);
 }
 
-/* Panel lateral: ocupa el ancho y el alto disponibles. */
+/* Panel lateral: ocupa el ancho y el alto disponibles. Aquí desplaza el documento, no la carcasa:
+   con `overflow: clip` la carcasa deja de ser un contenedor desplazable, así un foco o un
+   scrollIntoView no puede correrla de lado (antes la cabecera y el icono de historial se movían
+   a la izquierda). El documento tampoco se desplaza en horizontal. */
 .in-panel .popup-shell {
   width: 100%;
   max-height: none;
   min-height: calc(100vh / var(--ui-zoom));
+  overflow: clip;
 }
+html:has(body.in-panel), body.in-panel { overflow-x: clip; }
 
 /* Panel muy estrecho: sin escala extra para que todo quepa sin desplazamiento lateral. */
 @media (max-width: 359px) {
@@ -795,23 +800,19 @@ body {
   white-space: nowrap;
 }
 
-/* Tres filas del alto del dial: la etiqueta queda en la central, a la altura del porcentaje
-   (el padding superior compensa el margen del porcentaje dentro del dial). */
+/* La etiqueta y la escala forman un bloque centrado en vertical respecto al dial. */
 .result-verdict {
   display: grid;
   min-width: 0;
   flex: 1;
-  grid-template-rows: 1fr auto 1fr;
+  align-content: center;
   justify-items: start;
   row-gap: 10px;
-  padding-top: 6px;
   color: var(--result-color);
   /* La etiqueta mide su tamaño respecto a esta columna (unidades cqi). */
   container-type: inline-size;
 }
 
-.result-verdict > :first-child { grid-row: 2; }
-.result-verdict > :last-child { grid-row: 3; align-self: start; }
 
 .result-verdict-label {
   font-family: var(--font-display);

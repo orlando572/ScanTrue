@@ -74,19 +74,29 @@ export function CriteriaList({ view }) {
             : <span className="off">No disponible</span>}
         </li>
       ))}
-      <li className={view.verification.state === 'none' ? 'is-off' : undefined} style={{ '--c': CRITERIA.web.color }}>
-        <i className="led" />
-        <span>{CRITERIA.web.name}</span>
-        <span className={view.verification.state === 'none' ? 'off' : 'v'}>{view.verification.label}</span>
-      </li>
     </ul>
+  );
+}
+
+// Verificación en fuentes, aparte y destacada: es la que comprueba la noticia. El resultado toma el
+// color de su conclusión (verde verdadera, rojo falsa, ámbar engañosa); sin conclusión, apagado.
+const VERIFY_SHORT = { working: 'Comprobando…', failed: 'No disponible', none: 'Sin verificar' };
+
+export function VerifyLine({ verification }) {
+  const done = verification.state === 'done';
+  const tone = done ? verification.tone ?? 'none' : 'none';
+  return (
+    <p className={`verify-line tone-${tone}${done ? '' : ' is-off'}`} title={verification.phrase ?? verification.label}>
+      <span className="label">{CRITERIA.web.name}</span>
+      <b>{done ? verification.label : VERIFY_SHORT[verification.state] ?? verification.label}</b>
+    </p>
   );
 }
 
 const agreementTag = { agree: 'tag--ok', disagree: 'tag--warn', single: '' };
 const chainTag = { ok: 'tag--ok', wait: '', fail: 'tag--fail' };
 
-// «Los modelos coinciden / no coinciden». `quiet`: más pequeño y discreto (junto a la barra del resultado).
+// «Modelos coinciden / no coinciden». `quiet`: más pequeño y discreto (junto a la barra del resultado).
 export function Agreement({ view, quiet = false }) {
   return <span className={`tag ${agreementTag[view.agreement.state]}${quiet ? ' tag--quiet' : ''}`}>{view.agreement.label}</span>;
 }
@@ -101,11 +111,15 @@ export function StatusTags({ view, chain = true }) {
   );
 }
 
-export function Verdict({ view }) {
+// `agreement`: «Modelos coinciden» bajo la etiqueta, en la misma columna (tarjetas).
+export function Verdict({ view, agreement = false }) {
   return (
     <div className="verdict">
       <span className="pct">{view.level ? view.level.value : '—'}<small> %</small></span>
-      <span className="lvl">{view.level?.label ?? 'Sin resultado unificado'}</span>
+      <span className="lvl-col">
+        <span className="lvl">{view.level?.label ?? 'Sin resultado unificado'}</span>
+        {agreement && <Agreement view={view} quiet />}
+      </span>
     </div>
   );
 }
@@ -124,11 +138,11 @@ export function ResultCard({ view, to }) {
         <Fragments fragments={view.fragments} hidden={view.hiddenFragments} clamp />
       </div>
       <div className="readout">
-        <Verdict view={view} />
+        <Verdict view={view} agreement />
         <Spectrum view={view} />
         <CriteriaList view={view} />
+        <VerifyLine verification={view.verification} />
         <div className="card-foot">
-          <span className="chips"><StatusTags view={view} chain={false} /></span>
           <Link className="btn btn--small card-link" to={to}>Ver detalle</Link>
         </div>
       </div>

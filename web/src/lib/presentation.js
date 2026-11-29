@@ -13,9 +13,9 @@ export const CRITERIA = {
 };
 
 const AGREEMENT = {
-  coinciden: { state: 'agree', label: 'Los modelos coinciden' },
-  discrepan: { state: 'disagree', label: 'Los modelos no coinciden' },
-  no_disponible: { state: 'single', label: 'Respondió un solo modelo' },
+  coinciden: { state: 'agree', label: 'Modelos coinciden' },
+  discrepan: { state: 'disagree', label: 'Modelos no coinciden' },
+  no_disponible: { state: 'single', label: 'Un solo modelo' },
 };
 
 const CHAIN = {
