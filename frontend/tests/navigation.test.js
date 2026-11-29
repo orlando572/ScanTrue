@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { backScreen, openScreen, sectionFor } from '../src/popup/navigation.js';
 
-test('de Notificaciones al resultado completo y de vuelta a Notificaciones', () => {
+test('de un aviso al resultado y de vuelta a Notificaciones', () => {
   let stack = openScreen(['P01'], 'P10');
   assert.deepEqual(stack, ['P01', 'P10']);
   stack = openScreen(stack, 'P08');

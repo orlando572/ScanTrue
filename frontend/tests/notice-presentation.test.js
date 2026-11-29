@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  appendUniqueNotices, bellLabel, dropAnalysisNotices, expandNotice, markAllRead, noticesStatus,
-  presentNotice, revertRead, unreadBadgeText, unreadLabel,
+  appendUniqueNotices, bellLabel, dropAnalysisNotices, markAllRead, noticesStatus,
+  openNotice, presentNotice, revertRead, unreadBadgeText, unreadLabel,
 } from '../src/popup/notice-presentation.js';
 import {
   badgeTextFor, parsePendingNotice, parsePushPayload, resultPhrase, urlBase64ToUint8Array,
@@ -19,18 +19,16 @@ const adminNotice = {
   comprobacion: { estado: 'comprobada_admin', decision_admin: 'corregido', etiqueta_admin: 'real', conclusion_llm: 'contradicha' },
 };
 
-test('un aviso del sistema muestra título, resultado breve y resumen', () => {
+test('un aviso del sistema muestra el resultado breve y el fragmento', () => {
   const shown = presentNotice(llmNotice);
-  assert.equal(shown.title, 'Tu noticia fue verificada');
   assert.equal(shown.kind, 'llm');
   assert.equal(shown.conclusion, 'Es falsa según las fuentes');
-  assert.equal(shown.summary, 'Dos fuentes lo desmienten.');
   assert.equal(shown.preview, 'El ministro anunció una medida');
   assert.equal(shown.unread, true);
   assert.equal(shown.analysisId, 'a1');
 });
 
-test('cada conclusión del LLM usa la frase del contrato', () => {
+test('cada conclusión de las fuentes usa la frase del contrato', () => {
   const phrase = (conclusion) => presentNotice({ ...llmNotice, comprobacion: { conclusion_llm: conclusion } }).conclusion;
   assert.equal(phrase('respaldada'), 'Es verdadera según las fuentes');
   assert.equal(phrase('fuera_de_contexto'), 'Es engañosa según las fuentes');
@@ -43,12 +41,10 @@ test('cada conclusión del LLM usa la frase del contrato', () => {
   assert.equal(phrase(null), 'Ya fue verificada');
 });
 
-test('un aviso del administrador muestra su decisión y no el resumen del LLM', () => {
+test('un aviso del administrador muestra su decisión', () => {
   const shown = presentNotice(adminNotice);
-  assert.equal(shown.title, 'El equipo revisó tu noticia');
   assert.equal(shown.kind, 'admin');
   assert.equal(shown.conclusion, 'Es verdadera según el equipo');
-  assert.equal(shown.summary, null);
   assert.equal(shown.preview, 'Noticia analizada');
   assert.equal(shown.unread, false);
   const approved = presentNotice({ ...adminNotice, comprobacion: { decision_admin: 'aprobado', etiqueta_admin: 'falsa' } });
@@ -67,27 +63,16 @@ test('el número del icono y su etiqueta accesible', () => {
   assert.equal(bellLabel(0), 'Notificaciones');
 });
 
-test('desplegar un aviso sin leer lo marca como leído y baja a uno solo a la vez', () => {
-  const state = { items: [llmNotice, { ...llmNotice, id: 'n3' }], expandedId: null };
-  const opened = expandNotice(state, 'n1');
-  assert.equal(opened.expandedId, 'n1');
+test('abrir un aviso sin leer lo marca como leído; uno ya leído o desconocido no cambia', () => {
+  const items = [llmNotice, { ...llmNotice, id: 'n3' }, adminNotice];
+  const opened = openNotice(items, 'n1');
   assert.equal(opened.markedRead, 'n1');
   assert.equal(opened.items[0].leido, true);
   assert.equal(opened.items[1].leido, false);
-  // Abrir otro cierra el anterior; uno ya leído no vuelve a marcarse.
-  const other = expandNotice(opened, 'n3');
-  assert.equal(other.expandedId, 'n3');
-  const again = expandNotice(other, 'n1');
-  assert.equal(again.markedRead, null);
-  // Tocar el mismo lo pliega.
-  assert.equal(expandNotice(opened, 'n1').expandedId, null);
-  // Un id desconocido no cambia nada.
-  assert.equal(expandNotice(opened, 'x').markedRead, null);
-});
-
-test('abrir por foco no pliega un aviso ya abierto', () => {
-  const state = { items: [llmNotice], expandedId: 'n1' };
-  assert.equal(expandNotice(state, 'n1', { toggle: false }).expandedId, 'n1');
+  assert.equal(openNotice(opened.items, 'n1').markedRead, null);
+  assert.equal(openNotice(items, 'n2').markedRead, null);
+  assert.equal(openNotice(items, 'x').markedRead, null);
+  assert.equal(openNotice(items, 'x').items, items);
 });
 
 test('revertir, marcar todo y quitar los avisos de un análisis borrado', () => {

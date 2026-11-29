@@ -12,7 +12,7 @@ function HistoryRow({ item, index, onOpen }) {
       <span className="history-index" aria-hidden="true">#{String(index + 1).padStart(3, '0')}</span>
       <span className="min-w-0 flex-1 text-left">
         <span className="history-date">{shown.date}</span>
-        <span className="history-preview mt-1 text-sm leading-5 font-semibold text-ink">{shown.title}</span>
+        <span className="history-preview mt-1 text-[12px] leading-4 font-semibold text-ink">{shown.title}</span>
         {shown.domain && <span className="history-domain mt-1">{shown.domain}</span>}
         {shown.status && <span className={`status-chip status-chip--${shown.status.state} mt-1`}>{shown.status.label}</span>}
       </span>

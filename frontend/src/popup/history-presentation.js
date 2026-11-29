@@ -25,12 +25,6 @@ const checkLabels = {
   comprobada_admin: 'Verificada por el equipo',
   no_comprobada: 'No se pudo comprobar',
 };
-const checkAuthors = {
-  pendiente: 'Aún sin verificar',
-  comprobada_llm: 'Las fuentes',
-  comprobada_admin: 'El equipo',
-  no_comprobada: 'Nadie: no se pudo comprobar',
-};
 // Etiqueta de estado de la comprobación. Sin el campo (API anterior) no se muestra nada.
 export function presentCheckStatus(check) {
   const state = check?.estado;
@@ -40,7 +34,12 @@ export function presentCheckStatus(check) {
   return { state, label: day && day !== 'Fecha no disponible' ? `${checkLabels[state]} · ${day}` : checkLabels[state] };
 }
 
-// Bloque «Comprobación» del detalle: quién, cuándo, conclusión y resumen.
+function shortStatus(check) {
+  const status = presentCheckStatus(check);
+  return status && { state: status.state, label: checkLabels[status.state] };
+}
+
+// Bloque «Comprobación» del detalle: etiqueta, fecha, resultado y resumen.
 export function presentCheckDetail(check) {
   const status = presentCheckStatus(check);
   if (!status) return null;
@@ -50,7 +49,6 @@ export function presentCheckDetail(check) {
   return {
     state: status.state,
     label: checkLabels[check.estado],
-    author: checkAuthors[check.estado],
     date: check.fecha ? formatDate(check.fecha) : null,
     conclusion: admin ? adminPhrase(check) : llmConclusion,
     // Con revisión del equipo, la opinión de las fuentes se conserva como dato aparte.
@@ -71,7 +69,8 @@ export function presentHistoryItem(item) {
     percentage: level === null ? null : `${level.value} %`,
     level: level?.label ?? null,
     tone: level?.tone ?? null,
-    status: presentCheckStatus(item?.comprobacion),
+    // En la lista solo va la etiqueta corta, sin la fecha.
+    status: shortStatus(item?.comprobacion),
   };
 }
 

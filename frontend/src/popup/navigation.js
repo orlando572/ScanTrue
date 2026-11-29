@@ -1,5 +1,5 @@
-// Pila de pantallas del panel. P10 es Notificaciones; desde ella «Ver resultado completo» abre
-// P08 y «Volver» regresa a P10.
+// Pila de pantallas del panel. P10 es Notificaciones; desde ella, tocar un aviso abre P08
+// (el resultado) y «Volver» regresa a P10.
 const SINGLE = ['P07', 'P10'];
 
 export function openScreen(items, screen) {
