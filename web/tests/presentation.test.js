@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  presentAnalysis, presentDiscrepancy, presentQueue, presentTracking, presentVerification, readSplit, share, shortId,
+  presentAnalysis, presentDiscrepancy, presentQueue, presentTracking, presentVerification, readMost, readSplit, share, shortId,
 } from '../src/lib/presentation.js';
 
 const item = {
@@ -251,4 +251,21 @@ test('modelLabel dice solo «Falsa» o «Verdadera»', async () => {
   assert.equal(modelLabel('verdadera'), 'Verdadera');
   assert.equal(modelLabel(null), null);
   assert.equal(modelLabel(undefined), null);
+});
+
+test('readMost toma como leído lo del modelo que más lee', () => {
+  const original = 'Uno dos tres cuatro cinco seis siete ocho nueve diez.';
+  const outputs = {
+    bilstm: { texto_modelo: 'Uno dos tres cuatro' },
+    mbert: { texto_modelo: 'Uno dos tres cuatro cinco seis' },
+  };
+  assert.deepEqual(readMost(original, outputs), { read: 'Uno dos tres cuatro cinco seis', rest: ' siete ocho nueve diez.' });
+  assert.equal(readMost(original, {}), null);
+  assert.equal(readMost(original, undefined), null);
+  assert.equal(readMost(original, { mbert: { texto_modelo: null } }), null);
+});
+
+test('readMost no deja nada en gris si un modelo leyó todo', () => {
+  const original = 'Texto corto y completo.';
+  assert.equal(readMost(original, { mbert: { texto_modelo: original } }).rest, '');
 });

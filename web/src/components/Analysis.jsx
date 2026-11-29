@@ -70,13 +70,13 @@ export function CriteriaList({ view }) {
           <i className="led" />
           <span>{model.name}</span>
           {model.percentage
-            ? <span className="v">{model.percentage}{model.classification ? ` · ${model.classification}` : ''}</span>
+            ? <span className="v">{model.percentage}</span>
             : <span className="off">No disponible</span>}
         </li>
       ))}
       <li className={view.verification.state === 'none' ? 'is-off' : undefined} style={{ '--c': CRITERIA.web.color }}>
         <i className="led" />
-        <span>Fuentes</span>
+        <span>{CRITERIA.web.name}</span>
         <span className={view.verification.state === 'none' ? 'off' : 'v'}>{view.verification.label}</span>
       </li>
     </ul>
@@ -86,11 +86,16 @@ export function CriteriaList({ view }) {
 const agreementTag = { agree: 'tag--ok', disagree: 'tag--warn', single: '' };
 const chainTag = { ok: 'tag--ok', wait: '', fail: 'tag--fail' };
 
+// «Los modelos coinciden / no coinciden». `quiet`: más pequeño y discreto (junto a la barra del resultado).
+export function Agreement({ view, quiet = false }) {
+  return <span className={`tag ${agreementTag[view.agreement.state]}${quiet ? ' tag--quiet' : ''}`}>{view.agreement.label}</span>;
+}
+
 // `chain={false}` oculta el estado del registro en blockchain (la tarjeta pública no lo muestra).
 export function StatusTags({ view, chain = true }) {
   return (
     <>
-      <span className={`tag ${agreementTag[view.agreement.state]}`}>{view.agreement.label}</span>
+      <Agreement view={view} />
       {chain && <span className={`tag ${chainTag[view.chain.state]}`}>{view.chain.label}</span>}
     </>
   );
@@ -100,10 +105,7 @@ export function Verdict({ view }) {
   return (
     <div className="verdict">
       <span className="pct">{view.level ? view.level.value : '—'}<small> %</small></span>
-      <span>
-        <span className="lvl">{view.level?.label ?? 'Sin resultado unificado'}</span>
-        <span className="label" style={{ display: 'block', marginTop: 4 }}>Probabilidad de ser falsa</span>
-      </span>
+      <span className="lvl">{view.level?.label ?? 'Sin resultado unificado'}</span>
     </div>
   );
 }

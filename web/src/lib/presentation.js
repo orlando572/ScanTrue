@@ -140,6 +140,9 @@ export function presentVerification(verification) {
   };
 }
 
+// Verificación recién pedida: la cola aún no la creó, pero se está esperando (Analizar).
+export const WAITING_VERIFICATION = presentVerification({ estado: 'pendiente' });
+
 // Si las fuentes contradicen el aspecto del texto, una línea para que el lector sepa a qué atenerse.
 const DISCREPANCY_FALSE_STYLE = 'La forma de escribirlo se parece a la de noticias falsas, pero las fuentes la confirman. Para los hechos, guíate por la comprobación.';
 const DISCREPANCY_TRUE_STYLE = 'Está escrita como una noticia real, pero las fuentes la desmienten. Para los hechos, guíate por la comprobación.';
@@ -261,6 +264,17 @@ export function readSplit(original, modelText) {
     }
   }
   return { read: modelText, rest: '', cleaned: true };
+}
+
+// Lo que de verdad leyeron los modelos del texto original: el que más lee manda, así que lo que
+// queda sin leer es lo que ningún modelo vio. Devuelve `{ read, rest }` o null si no hay texto de modelo.
+export function readMost(original, outputs) {
+  let best = null;
+  Object.values(outputs ?? {}).forEach((output) => {
+    const split = readSplit(original, output?.texto_modelo);
+    if (split && (!best || split.read.length > best.read.length)) best = split;
+  });
+  return best;
 }
 
 export function percent(value) {

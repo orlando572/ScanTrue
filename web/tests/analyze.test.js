@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAX_CHARS, analysisErrorMessage, checkText, toPresentable,
+  MAX_CHARS, analysisErrorMessage, checkText, shouldPollVerification, toPresentable,
 } from '../src/lib/analyze.js';
 import { ApiError, analyzeText } from '../src/lib/api.js';
 import { presentAnalysis } from '../src/lib/presentation.js';
@@ -159,4 +159,15 @@ test('un 422 de la API llega con su mensaje y sin repetir', async () => {
 test('sin conexión con la API devuelve el error de conexión', async () => {
   globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
   await assert.rejects(analyzeText('texto'), (error) => error instanceof ApiError && error.status === 0);
+});
+
+test('la verificación se vuelve a consultar solo mientras no termine y con tope', () => {
+  const state = (value) => ({ state: value });
+  assert.equal(shouldPollVerification(state('working'), 0), true);
+  assert.equal(shouldPollVerification(state('none'), 3), true);
+  assert.equal(shouldPollVerification(state('none'), 15), false);
+  assert.equal(shouldPollVerification(state('working'), 90), false);
+  assert.equal(shouldPollVerification(state('done'), 0), false);
+  assert.equal(shouldPollVerification(state('failed'), 0), false);
+  assert.equal(shouldPollVerification(undefined, 0), false);
 });
