@@ -1,5 +1,5 @@
 import { ensureSession, renewSession } from './analysis.js';
-import { getApiBase } from '../shared/server.js';
+import { apiFetch, getApiBase } from '../shared/server.js';
 
 const PAGE_SIZE = 20;
 
@@ -43,7 +43,7 @@ export async function deleteHistoryDetail(id) {
 
 async function historyRequest(url, method = 'GET') {
   let session = await ensureSession();
-  const send = (token) => fetch(url, {
+  const send = (token) => apiFetch(url, {
     method,
     headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(25_000),

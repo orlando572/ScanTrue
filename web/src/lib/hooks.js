@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { API_BASE, getSession, onSessionChange } from './api.js';
+import { API_BASE, API_HEADERS, getSession, onSessionChange } from './api.js';
 
 // Carga datos con una función `(signal) => Promise`; se repite al cambiar `deps`.
 export function useLoad(load, deps) {
@@ -34,7 +34,7 @@ export function useHealth() {
       const started = performance.now();
       try {
         const response = await fetch(`${API_BASE}/salud`, {
-          headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000),
+          headers: { ...API_HEADERS, Accept: 'application/json' }, signal: AbortSignal.timeout(5000),
         });
         if (!response.ok) throw new Error('salud');
         const data = await response.json();

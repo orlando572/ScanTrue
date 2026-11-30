@@ -2,6 +2,9 @@
 // la sesión del administrador (solo en sessionStorage: se pierde al cerrar la pestaña).
 export const API_BASE = (import.meta.env?.VITE_API_BASE ?? 'http://127.0.0.1:8000').replace(/\/$/, '');
 
+// ngrok muestra una página de aviso a las peticiones de un navegador salvo que lleven esta cabecera.
+export const API_HEADERS = { 'ngrok-skip-browser-warning': '1' };
+
 const SESSION_KEY = 'scantrue.admin';
 const listeners = new Set();
 
@@ -27,6 +30,7 @@ async function send(path, { method = 'GET', body, token, signal, timeout = 20_00
     response = await fetch(`${API_BASE}${path}`, {
       method,
       headers: {
+        ...API_HEADERS,
         Accept: 'application/json',
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -225,6 +229,7 @@ function upload(path, file, token, onProgress) {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open('POST', `${API_BASE}${path}`);
+    Object.entries(API_HEADERS).forEach(([name, value]) => request.setRequestHeader(name, value));
     request.setRequestHeader('Accept', 'application/json');
     request.setRequestHeader('Content-Type', 'application/zip');
     request.setRequestHeader('Authorization', `Bearer ${token}`);
