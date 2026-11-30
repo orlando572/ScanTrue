@@ -14,8 +14,9 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     fs: { allow: ['..'] },
-    // El túnel de Cloudflare entra con un Host `*.trycloudflare.com` que Vite rechazaría.
-    allowedHosts: ['.trycloudflare.com'],
+    // Los túneles (Cloudflare, ngrok) entran con un Host `*.trycloudflare.com` / `*.ngrok-*.app|dev`
+    // que Vite rechazaría.
+    allowedHosts: ['.trycloudflare.com', '.ngrok-free.app', '.ngrok-free.dev', '.ngrok.app'],
     // `/api/x` -> `http://127.0.0.1:8000/x`. Al ser el mismo origen no hace falta CORS.
     proxy: { '/api': { target: API_LOCAL, rewrite: (path) => path.replace(/^\/api/, '') } },
     // Tras el túnel (https, sin puerto) el WebSocket de recarga en caliente no conecta y Vite
