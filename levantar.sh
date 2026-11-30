@@ -263,6 +263,15 @@ verde "ScanTrue en marcha"
 echo "  API:            $API_URL   (docs: $API_URL/docs)"
 ((CON_WEB)) && echo "  Web:            $WEB_URL"
 ((CON_WEB)) && echo "  Administración: $WEB_URL/admin"
+# Si defines PAGES_ORIGIN (p. ej. https://orlando572.github.io), avisa si la API no lo permite en CORS.
+PAGES_ORIGIN="${PAGES_ORIGIN:-}"
+if ((PUBLICO)) && [[ -n "$PAGES_ORIGIN" ]]; then
+  ORIGENES=$(grep -m1 -E '^[[:space:]]*WEB_ORIGINS=' backend/.env | cut -d= -f2- | tr -d '"'"'"' \r' || true)
+  case ",${ORIGENES}," in
+    *",${PAGES_ORIGIN%/},"*) ;;
+    *) amarillo "⚠ WEB_ORIGINS en backend/.env no incluye $PAGES_ORIGIN: la web de GitHub Pages no podrá llamar a la API (CORS). Añádelo y reinicia la API." ;;
+  esac
+fi
 if [[ -n "$URL_PUBLICA" ]]; then
   echo
   if [[ -n "$NGROK_DOMAIN" ]]; then
