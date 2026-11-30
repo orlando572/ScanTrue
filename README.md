@@ -35,6 +35,38 @@ En **Administración → Calibración** se calibra una pareja de modelos con sus
 2. Ejecuta en orden las migraciones `backend/db/migrations/001_identity_history.sql` a `008_estandar_datasets.sql` en el SQL Editor de Supabase.
 3. Copia `backend/.env.example` a `backend/.env` y completa `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SECRET_KEY`. Mantén las claves fuera de Git.
 
+## Levantar con Docker
+
+Con Docker, un solo comando levanta la API, la web y Anvil desde un clon limpio, sin instalar Python, Node ni Foundry. `./levantar.sh` sigue sirviendo para desarrollo sin contenedores.
+
+Requisitos: Docker con Compose v2 y Git LFS.
+
+1. Descarga los pesos de mBERT (no van en la imagen: se montan desde `datasets/`):
+
+   ```bash
+   git lfs pull
+   ```
+
+2. Copia `backend/.env.example` a `backend/.env` y completa Supabase. Para el registro blockchain, pon en `BLOCKCHAIN_PRIVATE_KEY` la clave de una cuenta de Anvil. Sin ella la API arranca igual, en estado «degradado». El `.env` no entra en las imágenes: Compose lo pasa como variables de entorno.
+3. Levanta todo:
+
+   ```bash
+   docker compose up --build
+   ```
+
+| Servicio | URL |
+|---|---|
+| API | `http://127.0.0.1:8000` (docs en `/docs`) |
+| Web y administración | `http://127.0.0.1:5174` y `http://127.0.0.1:5174/admin` |
+| Anvil | `http://127.0.0.1:8545` |
+
+La extensión usa la API en `http://127.0.0.1:8000`, igual que con `levantar.sh`. La primera vez la API tarda en responder porque carga mBERT.
+
+- **Modelos:** `./datasets` se monta en `/app/datasets`; los modelos activos y lo que entrena el panel quedan en el host. El proceso del contenedor usa el uid 1000, así que esa carpeta debe poder escribirse con ese usuario.
+- **Contrato:** un servicio de una sola vez (`contrato`) espera a Anvil y despliega el contrato si falta `contract.json`. El estado de Anvil (volumen `anvil-estado`) y `contract.json`, los modelos desplegados y los entrenamientos (volumen `api-local`) se conservan entre reinicios. `docker compose down -v` los borra.
+- **torch:** la imagen usa la versión de CPU (`torch==2.14.1`); entrenar mBERT en CPU es muy lento.
+- **Web:** `VITE_API_BASE` se incrusta al compilar. Si publicas la API en otra dirección, cambia `VITE_API_BASE` (variable de entorno o archivo `.env` en la raíz) y `WEB_ORIGINS` en `docker-compose.yml`, y reconstruye con `--build`.
+
 ## Ejecutar localmente 🚀
 
 ### Arranque rápido
