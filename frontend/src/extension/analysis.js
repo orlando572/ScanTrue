@@ -1,6 +1,6 @@
 import { normalizeFragments } from '../shared/selection.js';
+import { getApiBase } from '../shared/server.js';
 
-const API_BASE = 'http://127.0.0.1:8000';
 const OPERATION_KEY = 'analysisOperation';
 const SESSION_KEY = 'authSession';
 
@@ -198,7 +198,8 @@ async function saveSession(data, previous = null) {
 }
 
 async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const apiBase = await getApiBase();
+  const response = await fetch(`${apiBase}${path}`, {
     ...options,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...options.headers },
     signal: AbortSignal.timeout(25_000),

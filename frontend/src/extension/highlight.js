@@ -1,6 +1,5 @@
 import { ensureSession, renewSession } from './analysis.js';
-
-const API_BASE = 'http://127.0.0.1:8000';
+import { getApiBase } from '../shared/server.js';
 
 // Palabras resaltadas: cuánto empuja cada palabra el resultado hacia «falso» o «verdadero».
 // Va con la sesión de la extensión; si el token fue rechazado se renueva una vez, como los votos.
@@ -8,7 +7,8 @@ const API_BASE = 'http://127.0.0.1:8000';
 export async function getHighlight(id) {
   if (typeof id !== 'string' || !id) throw new Error('Análisis inválido');
   let session = await ensureSession();
-  const send = (token) => fetch(`${API_BASE}/analisis/${encodeURIComponent(id)}/resaltado`, {
+  const apiBase = await getApiBase();
+  const send = (token) => fetch(`${apiBase}/analisis/${encodeURIComponent(id)}/resaltado`, {
     headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(60_000),
   });
