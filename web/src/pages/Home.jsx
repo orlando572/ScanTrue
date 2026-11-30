@@ -11,7 +11,7 @@ const STEPS = [
   { title: 'Mira el resultado', text: 'El análisis se publica en esta página para que cualquiera pueda consultarlo. Nunca mostramos quién lo hizo.' },
 ];
 
-const EXTENSION_ZIP = '/scantrue-extension.zip';
+const EXTENSION_ZIP = `${import.meta.env.BASE_URL}scantrue-extension.zip`;
 const INSTALL_STEPS = [
   'Descomprime el archivo .zip en una carpeta.',
   'En Chrome abre chrome://extensions y activa el «Modo de desarrollador».',
