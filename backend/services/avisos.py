@@ -12,16 +12,22 @@ from backend.services.push import PushSender
 logger = logging.getLogger(__name__)
 
 TITLES = {
-    "comprobada_llm": "Tu noticia fue comprobada por el LLM",
-    "comprobada_admin": "Un administrador revisó tu noticia",
+    "comprobada_llm": "Tu noticia fue verificada",
+    "comprobada_admin": "El equipo revisó tu noticia",
 }
+# Resultado breve según las fuentes. Acepta los valores nuevos del verificador y los viejos.
 LLM_PHRASES = {
-    "respaldada": "Las fuentes la respaldan",
-    "contradicha": "Las fuentes la contradicen",
-    "fuera_de_contexto": "Está fuera de contexto",
-    "evidencia_insuficiente": "No hay suficientes fuentes",
+    "verdadera": "Es verdadera según las fuentes",
+    "respaldada": "Es verdadera según las fuentes",
+    "falsa": "Es falsa según las fuentes",
+    "contradicha": "Es falsa según las fuentes",
+    "enganosa": "Es engañosa según las fuentes",
+    "fuera_de_contexto": "Es engañosa según las fuentes",
+    "no_comprobada": "No se pudo comprobar",
+    "evidencia_insuficiente": "No se pudo comprobar",
 }
-GENERIC_BODY = "La comprobación terminó. Abre ScanTrue para ver el resultado."
+ADMIN_LABELS = {"falsa": "falsa", "real": "verdadera", "verdadera": "verdadera"}
+GENERIC_BODY = "Ya fue verificada. Abre ScanTrue para ver el resultado."
 
 
 def notice_body(huella: str) -> str:
@@ -29,11 +35,9 @@ def notice_body(huella: str) -> str:
     parts = huella.split(":")
     if parts[0] == "llm" and len(parts) > 1:
         return LLM_PHRASES.get(parts[1], GENERIC_BODY)
-    if parts[0] == "admin" and len(parts) > 2:
-        if parts[1] == "aprobado":
-            return f"Confirmó que es {parts[2]}"
-        if parts[1] == "corregido":
-            return f"Corrigió la etiqueta a {parts[2]}"
+    if parts[0] == "admin" and len(parts) > 2 and parts[1] in ("aprobado", "corregido"):
+        label = ADMIN_LABELS.get(parts[2])
+        return f"Es {label} según el equipo" if label else GENERIC_BODY
     return GENERIC_BODY
 
 

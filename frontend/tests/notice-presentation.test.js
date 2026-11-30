@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  appendUniqueNotices, bellLabel, dropAnalysisNotices, expandNotice, markAllRead, noticesStatus,
-  presentNotice, revertRead, unreadBadgeText, unreadLabel,
+  appendUniqueNotices, bellLabel, dropAnalysisNotices, markAllRead, noticesStatus,
+  openNotice, presentNotice, revertRead, unreadBadgeText, unreadLabel,
 } from '../src/popup/notice-presentation.js';
 import {
-  badgeTextFor, parsePendingNotice, parsePushPayload, urlBase64ToUint8Array,
+  badgeTextFor, parsePendingNotice, parsePushPayload, resultPhrase, urlBase64ToUint8Array,
 } from '../src/shared/notices.js';
 
 const llmNotice = {
@@ -19,35 +19,37 @@ const adminNotice = {
   comprobacion: { estado: 'comprobada_admin', decision_admin: 'corregido', etiqueta_admin: 'real', conclusion_llm: 'contradicha' },
 };
 
-test('un aviso del LLM muestra título, frase de la conclusión y resumen', () => {
+test('un aviso del sistema muestra el resultado breve y el fragmento', () => {
   const shown = presentNotice(llmNotice);
-  assert.equal(shown.title, 'Tu noticia fue comprobada por el LLM');
   assert.equal(shown.kind, 'llm');
-  assert.equal(shown.conclusion, 'Las fuentes la contradicen');
-  assert.equal(shown.summary, 'Dos fuentes lo desmienten.');
+  assert.equal(shown.conclusion, 'Es falsa según las fuentes');
   assert.equal(shown.preview, 'El ministro anunció una medida');
   assert.equal(shown.unread, true);
   assert.equal(shown.analysisId, 'a1');
 });
 
-test('cada conclusión del LLM usa la frase del contrato', () => {
+test('cada conclusión de las fuentes usa la frase del contrato', () => {
   const phrase = (conclusion) => presentNotice({ ...llmNotice, comprobacion: { conclusion_llm: conclusion } }).conclusion;
-  assert.equal(phrase('respaldada'), 'Las fuentes la respaldan');
-  assert.equal(phrase('fuera_de_contexto'), 'Está fuera de contexto');
-  assert.equal(phrase('evidencia_insuficiente'), 'No hay suficientes fuentes');
-  assert.equal(phrase(null), 'El LLM terminó la comprobación');
+  assert.equal(phrase('respaldada'), 'Es verdadera según las fuentes');
+  assert.equal(phrase('fuera_de_contexto'), 'Es engañosa según las fuentes');
+  assert.equal(phrase('evidencia_insuficiente'), 'No se pudo comprobar');
+  // Los valores nuevos del verificador dicen lo mismo que los viejos.
+  assert.equal(phrase('verdadera'), 'Es verdadera según las fuentes');
+  assert.equal(phrase('falsa'), 'Es falsa según las fuentes');
+  assert.equal(phrase('enganosa'), 'Es engañosa según las fuentes');
+  assert.equal(phrase('no_comprobada'), 'No se pudo comprobar');
+  assert.equal(phrase(null), 'Ya fue verificada');
 });
 
-test('un aviso del administrador muestra su decisión y no el resumen del LLM', () => {
+test('un aviso del administrador muestra su decisión', () => {
   const shown = presentNotice(adminNotice);
-  assert.equal(shown.title, 'Un administrador revisó tu noticia');
   assert.equal(shown.kind, 'admin');
-  assert.equal(shown.conclusion, 'Corrigió la etiqueta a real');
-  assert.equal(shown.summary, null);
+  assert.equal(shown.conclusion, 'Es verdadera según el equipo');
   assert.equal(shown.preview, 'Noticia analizada');
   assert.equal(shown.unread, false);
   const approved = presentNotice({ ...adminNotice, comprobacion: { decision_admin: 'aprobado', etiqueta_admin: 'falsa' } });
-  assert.equal(approved.conclusion, 'Confirmó que es falsa');
+  assert.equal(approved.conclusion, 'Es falsa según el equipo');
+  assert.equal(presentNotice({ ...adminNotice, comprobacion: { decision_admin: 'aprobado' } }).conclusion, 'Revisada por el equipo');
 });
 
 test('el número del icono y su etiqueta accesible', () => {
@@ -61,27 +63,16 @@ test('el número del icono y su etiqueta accesible', () => {
   assert.equal(bellLabel(0), 'Notificaciones');
 });
 
-test('desplegar un aviso sin leer lo marca como leído y baja a uno solo a la vez', () => {
-  const state = { items: [llmNotice, { ...llmNotice, id: 'n3' }], expandedId: null };
-  const opened = expandNotice(state, 'n1');
-  assert.equal(opened.expandedId, 'n1');
+test('abrir un aviso sin leer lo marca como leído; uno ya leído o desconocido no cambia', () => {
+  const items = [llmNotice, { ...llmNotice, id: 'n3' }, adminNotice];
+  const opened = openNotice(items, 'n1');
   assert.equal(opened.markedRead, 'n1');
   assert.equal(opened.items[0].leido, true);
   assert.equal(opened.items[1].leido, false);
-  // Abrir otro cierra el anterior; uno ya leído no vuelve a marcarse.
-  const other = expandNotice(opened, 'n3');
-  assert.equal(other.expandedId, 'n3');
-  const again = expandNotice(other, 'n1');
-  assert.equal(again.markedRead, null);
-  // Tocar el mismo lo pliega.
-  assert.equal(expandNotice(opened, 'n1').expandedId, null);
-  // Un id desconocido no cambia nada.
-  assert.equal(expandNotice(opened, 'x').markedRead, null);
-});
-
-test('abrir por foco no pliega un aviso ya abierto', () => {
-  const state = { items: [llmNotice], expandedId: 'n1' };
-  assert.equal(expandNotice(state, 'n1', { toggle: false }).expandedId, 'n1');
+  assert.equal(openNotice(opened.items, 'n1').markedRead, null);
+  assert.equal(openNotice(items, 'n2').markedRead, null);
+  assert.equal(openNotice(items, 'x').markedRead, null);
+  assert.equal(openNotice(items, 'x').items, items);
 });
 
 test('revertir, marcar todo y quitar los avisos de un análisis borrado', () => {
@@ -121,4 +112,13 @@ test('la clave pública base64url se decodifica a bytes', () => {
   assert.deepEqual([...urlBase64ToUint8Array('QQ')], [65]);
   assert.throws(() => urlBase64ToUint8Array(''), /Clave pública inválida/);
   assert.throws(() => urlBase64ToUint8Array(null), /Clave pública inválida/);
+});
+
+test('resultPhrase saca el resultado de la huella cuando faltan los campos de la comprobación', () => {
+  assert.equal(resultPhrase({ tipo: 'comprobada_llm', huella: 'llm:contradicha' }), 'Es falsa según las fuentes');
+  assert.equal(resultPhrase({ tipo: 'comprobada_llm', huella: 'llm:falsa' }), 'Es falsa según las fuentes');
+  assert.equal(resultPhrase({ huella: 'admin:corregido:real' }), 'Es verdadera según el equipo');
+  assert.equal(resultPhrase({ huella: 'admin:aprobado:falsa' }), 'Es falsa según el equipo');
+  assert.equal(resultPhrase({ huella: 'llm:completada' }), 'Ya fue verificada');
+  assert.equal(resultPhrase(), 'Ya fue verificada');
 });

@@ -140,7 +140,8 @@ class RecordTests(unittest.TestCase):
         self.assertNotIn(ROW["usuario_id"], data)
         self.assertNotIn("secreto", data)
         self.assertEqual(record.fragmentos, ROW["fragmentos"])
-        self.assertEqual(record.palabras, 8)
+        # Cuenta el texto enviado (`texto_original`), no el `texto` limpio o recortado.
+        self.assertEqual(record.palabras, len(ROW["texto_original"].split()))
         self.assertTrue(record.texto_recortado)
         self.assertEqual(record.probabilidad_falsa, 0.73)
         self.assertIsNone(record.resultados["mbert"].texto_modelo)
@@ -150,6 +151,10 @@ class RecordTests(unittest.TestCase):
         record = PublicAnalysisDetail(**SupabaseRepository._web_fields(dict(ROW), detail=True))
         self.assertEqual(record.resultados["bilstm"].texto_modelo, "Primer fragmento de prueba.")
         self.assertEqual(record.texto_original, ROW["texto_original"])
+
+    def test_las_palabras_caen_al_texto_si_no_hay_original(self):
+        row = {**ROW, "texto_original": None}
+        self.assertEqual(SupabaseRepository._web_fields(row, detail=False)["palabras"], len(ROW["texto"].split()))
 
     def test_registro_antiguo_cuenta_como_un_fragmento_abreviado(self):
         row = {**ROW, "fragmentos": None, "texto_original": None, "texto": "palabra " * 400}

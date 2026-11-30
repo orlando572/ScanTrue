@@ -79,7 +79,7 @@ export default function Filters({ filters, onChange, domains = [], scope = 'publ
         <Select label="Acuerdo entre modelos" value={filters.comparacion} options={AGREEMENTS} all="Todos" onChange={(value) => set('comparacion', value)} />
         {admin && <Select label="Revisión" value={filters.revision} options={REVIEW_STATES} all="Todos" onChange={(value) => set('revision', value)} />}
         <Select
-          label="Comprobación con fuentes" value={filters.verificacion} all="Todas"
+          label="Verificación en fuentes" value={filters.verificacion} all="Todas"
           options={admin ? ADMIN_VERIFICATIONS : VERIFICATIONS} onChange={(value) => set('verificacion', value)}
         />
         <Select label="Página de origen" value={filters.dominio} options={domainOptions} all="Todas" onChange={(value) => set('dominio', value)} />

@@ -67,26 +67,6 @@ function Dial({ value }) {
   </svg>;
 }
 
-// Glifos de estado dentro del hexágono, de menos a más señales de falsedad.
-// Los extremos llevan un segundo hexágono interior para distinguirlos de los niveles 2 y 4.
-const symbols = {
-  'check-double': <><path pathLength="1" d="M24 10l12.2 7v14L24 38l-12.2-7V17z" /><path pathLength="1" d="M17.5 24.5l4.5 4.5 9-10" /></>,
-  check: <path pathLength="1" d="M15 24.5l6 6 12-13" />,
-  question: <><path pathLength="1" d="M18.5 19.5a5.5 5.5 0 1 1 8 4.9c-1.7.9-2.5 1.9-2.5 3.9v1" /><path d="M22.6 33.2h2.8v2.8h-2.8z" fill="currentColor" stroke="none" /></>,
-  alert: <><path pathLength="1" d="M24 13.5v14" /><path d="M22.6 31.5h2.8v2.8h-2.8z" fill="currentColor" stroke="none" /></>,
-  cross: <><path pathLength="1" d="M24 10l12.2 7v14L24 38l-12.2-7V17z" /><path pathLength="1" d="M19 19l10 10M29 19 19 29" /></>,
-};
-
-function LevelGlyph({ icon }) {
-  return <span className={`result-level-icon result-level-icon--${icon}`} aria-hidden="true">
-    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="square" strokeLinejoin="miter">
-      <path className="result-level-ring" d="M24 3l18 10.5v21L24 45 6 34.5v-21z" />
-      <path pathLength="1" d="M24 3l18 10.5v21L24 45 6 34.5v-21z" />
-      <g className="result-level-symbol">{symbols[icon]}</g>
-    </svg>
-  </span>;
-}
-
 export default function ResultGaugePanel({ level, percentage, className = '' }) {
   const rank = level ? tones.indexOf(level.tone) : -1;
   const counted = useCountUp(level?.value ?? 0);
@@ -105,7 +85,6 @@ export default function ResultGaugePanel({ level, percentage, className = '' }) 
           <span className="result-gauge-caption" aria-hidden="true">Probabilidad<br />de ser falsa</span>
         </div>
         <div className="result-verdict">
-          <LevelGlyph icon={level.icon} />
           <p className="result-verdict-label">{level.label}</p>
           <div className="w-full" aria-hidden="true">
             <div className="level-scale">{tones.map((tone, index) => <span key={tone} className={index <= rank ? 'on' : ''} style={{ '--i': index }} />)}</div>

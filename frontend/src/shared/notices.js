@@ -6,8 +6,8 @@ export const PENDING_NOTICE_KEY = 'pendingNotice';
 export const NOTICE_PUSHED_KEY = 'noticePushed';
 
 const titles = {
-  comprobada_llm: 'Tu noticia fue comprobada por el LLM',
-  comprobada_admin: 'Un administrador revisó tu noticia',
+  comprobada_llm: 'Tu noticia fue verificada',
+  comprobada_admin: 'El equipo revisó tu noticia',
 };
 const defaultBody = 'Abre ScanTrue para ver el resultado.';
 
@@ -56,21 +56,43 @@ export function parsePendingNotice(value) {
   return { avisoId: text(value.avisoId), analysisId: text(value.analysisId) };
 }
 
-const llmPhrases = {
-  respaldada: 'Las fuentes la respaldan',
-  contradicha: 'Las fuentes la contradicen',
-  fuera_de_contexto: 'Está fuera de contexto',
-  evidencia_insuficiente: 'No hay suficientes fuentes',
+// Resultado breve de la verificación en fuentes. Acepta los valores nuevos del verificador y los
+// viejos (contrato del issue #20), porque los avisos ya guardados conservan los viejos.
+const systemPhrases = {
+  verdadera: 'Es verdadera según las fuentes',
+  respaldada: 'Es verdadera según las fuentes',
+  falsa: 'Es falsa según las fuentes',
+  contradicha: 'Es falsa según las fuentes',
+  enganosa: 'Es engañosa según las fuentes',
+  fuera_de_contexto: 'Es engañosa según las fuentes',
+  no_comprobada: 'No se pudo comprobar',
+  evidencia_insuficiente: 'No se pudo comprobar',
 };
 
+// Texto cuando no se sabe el resultado (registro viejo o sin conclusión).
+export const NOTICE_FALLBACK = 'Ya fue verificada';
+
 export function llmPhrase(conclusion) {
-  return llmPhrases[conclusion] ?? null;
+  return systemPhrases[conclusion] ?? null;
 }
 
-// Lo que decidió el administrador, con las palabras del contrato.
+// Lo que dejó el administrador según su etiqueta final.
 export function adminPhrase(check) {
-  const label = { falsa: 'falsa', real: 'real' }[check?.etiqueta_admin];
-  if (check?.decision_admin === 'aprobado') return label ? `Confirmó que es ${label}` : 'Confirmó la etiqueta';
-  if (check?.decision_admin === 'corregido') return label ? `Corrigió la etiqueta a ${label}` : 'Corrigió la etiqueta';
+  const label = { falsa: 'falsa', real: 'verdadera', verdadera: 'verdadera' }[check?.etiqueta_admin];
+  if (label) return `Es ${label} según el equipo`;
+  if (check?.decision_admin === 'aprobado' || check?.decision_admin === 'corregido') return 'Revisada por el equipo';
   return null;
+}
+
+// Resultado breve de un aviso o de una comprobación a partir de la `huella` (`llm:contradicha`,
+// `admin:corregido:real`) o, si no hay, de los campos de `comprobacion`.
+export function resultPhrase({ tipo, huella, check } = {}) {
+  const parts = typeof huella === 'string' ? huella.split(':') : [];
+  const admin = tipo === 'comprobada_admin' || check?.estado === 'comprobada_admin' || parts[0] === 'admin';
+  if (admin) {
+    const fromCheck = adminPhrase(check);
+    if (fromCheck) return fromCheck;
+    return adminPhrase({ etiqueta_admin: parts[2], decision_admin: parts[1] }) ?? NOTICE_FALLBACK;
+  }
+  return llmPhrase(check?.conclusion_llm) ?? llmPhrase(parts[1]) ?? NOTICE_FALLBACK;
 }

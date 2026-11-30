@@ -15,8 +15,10 @@ export const AGREEMENTS = [
   { value: 'no_disponible', label: 'Un solo modelo' },
 ];
 
-// Tercer criterio: «sin verificar» es un análisis sin fila en la cola; los demás son las cuatro
-// conclusiones. Los valores viejos (de enlaces guardados) se traducen a los nuevos al leer la URL.
+// Verificación en fuentes: «sin verificar» es un análisis sin fila en la cola; los demás son las
+// cuatro conclusiones del verificador (verdadera, falsa, engañosa, no se pudo comprobar). Los valores
+// viejos (de enlaces guardados) se traducen a los nuevos al leer la URL. El backend acepta los mismos
+// valores (nuevos y viejos) en `backend/repositories/filters.py`.
 export const VERIFICATIONS = [
   { value: 'sin_verificar', label: 'Sin verificar' },
   { value: 'verdadera', label: 'Verdadera' },
@@ -33,11 +35,12 @@ const LEGACY_VERIFICATIONS = {
 };
 
 // El panel también filtra por el estado de la cola de los casos que aún no tienen conclusión.
+// «Falló la verificación» es la cola agotada: se distingue de la conclusión «No se pudo comprobar».
 export const ADMIN_VERIFICATIONS = [
   ...VERIFICATIONS,
   { value: 'pendiente', label: 'En cola' },
-  { value: 'en_proceso', label: 'Comprobando' },
-  { value: 'fallida', label: 'Fallida' },
+  { value: 'en_proceso', label: 'Verificando' },
+  { value: 'fallida', label: 'Falló la verificación' },
 ];
 
 export const PUBLIC_ORDERS = [

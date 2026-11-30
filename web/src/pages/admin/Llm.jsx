@@ -55,7 +55,7 @@ function ProviderForm({ initial, original, editing, presets, keyAvailable, busy,
       </label>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
         <input type="checkbox" checked={form.sin_razonamiento} onChange={(event) => set({ sin_razonamiento: event.target.checked })} />
-        Desactivar el modo de razonamiento (recomendado en GLM)
+        Desactivar razonamiento: respuestas más rápidas y baratas
       </label>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <button type="submit" className="btn btn--small" disabled={busy}>{editing ? 'Guardar cambios' : 'Agregar'}</button>
@@ -76,7 +76,7 @@ function ProviderCard({ provider, busy, probe, onProbe, onActivate, onEdit, onDe
         </div>
         <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {provider.activo && <span className="tag tag--acid"><i className="led" style={{ '--led': 'var(--color-acid)' }} />Activo</span>}
-          <span className="tag">{provider.tiene_clave ? `Clave …${provider.clave_ultimos4}` : 'Sin clave'}</span>
+          <span className="tag" title={provider.tiene_clave ? `Termina en …${provider.clave_ultimos4}` : undefined}>{provider.tiene_clave ? 'Con clave' : 'Sin clave'}</span>
         </span>
       </div>
       {probe && (
@@ -128,11 +128,6 @@ function Params({ data, busy, onSave }) {
         <input type="checkbox" checked={form.verificacion_activa} onChange={(event) => set({ verificacion_activa: event.target.checked })} />
         Verificación con IA encendida
       </label>
-      {data.parametros.verificacion_activa == null && (
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-          Aún no se guardó el interruptor: ahora manda VERIFICATION_ENABLED del servidor ({data.verificacion_env ? 'encendida' : 'apagada'}).
-        </p>
-      )}
       <div className="filter-grid">
         {field('max_tokens', 'Máximo de tokens (64 a 8192)', '1')}
         {field('timeout_segundos', 'Tiempo de espera, s (5 a 600)', '1')}
@@ -204,13 +199,15 @@ export default function Llm() {
     if (done) setEditor(null);
   };
 
+  const inUse = data.proveedores.find((provider) => provider.activo);
+
   return (
     <div className="page-head stack" style={{ gap: 20 }}>
       <header>
         <h1 className="display h-page" style={{ margin: 0 }}>Verificación con IA</h1>
-        <p className="muted" style={{ margin: '8px 0 0' }}>
-          Elige qué modelo de lenguaje revisa las noticias. Los cambios se aplican en la siguiente verificación, sin reiniciar.
-          {data.origen === 'entorno' && ' Ahora no hay un proveedor activo aquí: se usa el configurado en el servidor (.env).'}
+        <p className="llm-current" style={{ margin: '8px 0 0' }}>
+          <span className="label">En uso</span>{' '}
+          <strong>{inUse ? `${inUse.nombre} · ${inUse.modelo}` : 'Proveedor del servidor (.env)'}</strong>
         </p>
       </header>
       {notice && <p className={`alert${notice.ok ? ' alert--info' : ''}`} role="status" style={{ margin: 0 }}>{notice.text}</p>}
@@ -228,7 +225,7 @@ export default function Llm() {
           <h2 className="h-panel" style={{ margin: 0 }}>Proveedores</h2>
           {!editor && <button type="button" className="btn btn--small" disabled={busy} onClick={() => setEditor({ provider: null })}>Agregar proveedor</button>}
         </div>
-        {editor && (
+        {editor && !editor.provider && (
           <ProviderForm key={editor.provider?.id ?? 'nuevo'} initial={editor.provider ? formFromProvider(editor.provider) : EMPTY_PROVIDER} original={editor.provider}
             editing={Boolean(editor.provider)} presets={data.presets} keyAvailable={data.clave_disponible} busy={busy}
             onSave={save} onCancel={() => setEditor(null)} />
@@ -236,13 +233,17 @@ export default function Llm() {
         {data.proveedores.length === 0 && !editor && (
           <p className="muted" style={{ margin: 0 }}>Aún no hay proveedores guardados. Agrega uno para dejar de depender del .env.</p>
         )}
-        {data.proveedores.map((provider) => (
+        {data.proveedores.map((provider) => (editor?.provider?.id === provider.id ? (
+          <ProviderForm key={`editar-${provider.id}`} initial={formFromProvider(provider)} original={provider}
+            editing presets={data.presets} keyAvailable={data.clave_disponible} busy={busy}
+            onSave={save} onCancel={() => setEditor(null)} />
+        ) : (
           <ProviderCard key={provider.id} provider={provider} busy={busy} probe={probes[provider.id]}
             onProbe={() => probe(provider)}
             onActivate={() => run(() => call(`/admin/llm/proveedores/${provider.id}/activar`, 'POST'), `«${provider.nombre}» quedó activo.`)}
             onEdit={() => setEditor({ provider })}
             onDelete={() => run(() => call(`/admin/llm/proveedores/${provider.id}`, 'DELETE'), 'Proveedor borrado.')} />
-        ))}
+        )))}
       </section>
 
       <section className="panel" style={{ display: 'grid', gap: 12 }}>

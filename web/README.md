@@ -26,6 +26,10 @@ npm run dev        # http://127.0.0.1:5174
 - `npm run build` genera `dist/`. Es una aplicación de una sola página: el servidor que la publique debe devolver `index.html` para cualquier ruta.
 - `npm test` ejecuta las pruebas de filtros y presentación (`node --test`).
 
+## Descarga de la extensión
+
+La portada ofrece `public/scantrue-extension.zip`, el build de la extensión. Para regenerarlo: `npm run build` en `frontend/` y después `npm run extension` aquí (empaqueta `frontend/dist`, sin dependencias extra). Hay que repetirlo cada vez que cambie la extensión.
+
 ## Cuenta de administrador
 
 El rol vive en `app_metadata.role = "admin"` de Supabase Auth y solo se cambia con la clave secreta. Desde la raíz del repositorio:
