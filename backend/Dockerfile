@@ -31,9 +31,11 @@ RUN pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
 
 # Dependencias del backend fijadas con requirements.lock; las de entrenamiento desde el panel
 # (pandas, scikit-learn, openpyxl, datasets, accelerate) con las versiones de bilstm/ y mBERT/.
+# datasets 5.1.0 pide fsspec<=2026.7.0 y el lock fija 2026.9.0: para ese paso se suelta fsspec.
 COPY backend/requirements.txt backend/requirements.lock backend/
 RUN pip install -r backend/requirements.txt -c backend/requirements.lock \
- && pip install -c backend/requirements.lock \
+ && grep -v '^fsspec==' backend/requirements.lock > /tmp/entrenamiento.lock \
+ && pip install -c /tmp/entrenamiento.lock \
       pandas==3.0.6 scikit-learn==1.9.1 openpyxl==3.1.5 datasets==5.1.0 accelerate==1.15.0
 
 # Código que el backend importa o lanza en tiempo de ejecución.
