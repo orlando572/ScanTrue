@@ -30,12 +30,10 @@ backend/blockchain/cache
 # Modelos y datos: se montan como volumen (./datasets), no se copian
 datasets
 
-# Documentación, respaldos, pruebas y archivos locales
-respaldo
+# Documentación, pruebas y archivos locales
 docs
 **/docs
 **/tests
-frontend/referencias
 **/*.md
 **/*.ipynb
 **/.ipynb_checkpoints

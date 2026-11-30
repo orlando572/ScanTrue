@@ -50,7 +50,6 @@ Web (React) ─────────┘         │
 | [`bilstm/`](bilstm/README.md) · [`mBERT/`](mBERT/README.md) | Entrenamiento de cada modelo |
 | [`datos_comunes/`](datos_comunes/README.md) | Preparación y limpieza de los conjuntos |
 | [`datasets/`](datasets/README.md) | Conjuntos, modelos de producción y combinación |
-| [`docs/`](docs/) | Documentación del proyecto |
 
 ## 🚀 Inicio rápido
 

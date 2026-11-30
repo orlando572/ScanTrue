@@ -443,7 +443,7 @@ class LlmStatus(BaseModel):
 
 
 class VerificationStatus(BaseModel):
-    """Estado de la cola y del trabajador de verificación (docs/llm/PLAN_INCREMENTO_2.md, 4.7)."""
+    """Estado de la cola y del trabajador de verificación."""
 
     habilitada: bool = Field(description="Hay un trabajador de verificación corriendo en este servidor.")
     en_pausa: bool = Field(description="El trabajador no reclama casos nuevos (la cola se conserva).")

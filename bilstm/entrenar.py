@@ -63,7 +63,7 @@ ETIQUETAS = {"real": 0, "falsa": 1}
 PLIEGUES = ("F1", "F2", "F3")
 SEMILLAS = (42, 43, 44)
 
-# Plan B1–B8 (docs/mejora_modelos/02_PLAN_BILSTM.md §3): (id, descripción, cambio, es brazo).
+# Plan B1–B8: (id, descripción, cambio, es brazo).
 EXPERIMENTOS = [
     ("B1", "Pooling max + media", {"pooling": "maxmedia"}, False),
     ("B2", "Pooling con atención aditiva", {"pooling": "atencion"}, False),
@@ -436,7 +436,7 @@ def plan(corridas: Path = CORRIDAS) -> None:
 # =========================================================================== modelo final
 
 def final(ganador_manual: str | None, motivo: str, corridas: Path = CORRIDAS) -> dict:
-    """Modelo final (02_PLAN_BILSTM.md §4–§5): compara con TF-IDF, entrena con todo el desarrollo
+    """Modelo final: compara con TF-IDF, entrena con todo el desarrollo
     (mediana de épocas de los pliegues), decide si promediar semillas, ajusta la temperatura T
     (provisional hasta calibrar con mBERT) y escribe `contrato.json`."""
     salida_final = corridas / "bilstm/final"
@@ -514,7 +514,7 @@ def final(ganador_manual: str | None, motivo: str, corridas: Path = CORRIDAS) ->
         "pooling": config.get("pooling", "final"), "hidden_dim": int(config.get("hidden-dim", 64)),
         "temperatura": round(temperatura, 4), "temperatura_provisional": True,
         "nota_temperatura": "Ajustada solo con las predicciones fuera de pliegue del BiLSTM; se recalibra "
-                            "junto con mBERT (01_PLAN_COMUN.md §5) antes de usarla en el backend.",
+                            "junto con mBERT antes de usarla en el backend.",
         "umbral_falsa": 0.5,
         "semillas": list(semillas_final), "promediar_logits_semillas": promediar,
         "epocas": epocas_final,

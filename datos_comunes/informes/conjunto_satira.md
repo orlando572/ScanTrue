@@ -5,7 +5,7 @@ Fecha: 28 de noviembre de 2026. Todo local: nada se registró, activó ni entreg
 ## 1. Decisión de la etiqueta
 
 - La sátira se etiqueta **«falsa»** (2 clases). No cambia el contrato de la API, la web ni la extensión. Pasar a 3 clases tocaría más de 40 archivos y obligaría a reentrenar y recalibrar los dos modelos; queda para un incremento futuro.
-- El 7 de nov de 2026 el plan común dejó la sátira fuera del conjunto principal («no es desinformación y hoy infla la validación»). Orlando pidió revertirlo el 28 de nov de 2026 para probar de nuevo, esta vez con una salvaguarda que entonces no existía: **sitios de sátira retenidos enteros** para medir con sátira nunca vista. La decisión previa se conserva en `docs/mejora_modelos/01_PLAN_COMUN.md`, con una nota nueva debajo.
+- El 7 de nov de 2026 el plan común dejó la sátira fuera del conjunto principal («no es desinformación y hoy infla la validación»). Orlando pidió revertirlo el 28 de nov de 2026 para probar de nuevo, esta vez con una salvaguarda que entonces no existía: **sitios de sátira retenidos enteros** para medir con sátira nunca vista.
 - La sátira **no entra al desarrollo ni a la prueba congelada**: va en brazos de entrenamiento (como `usmsc`), así que la validación por fuente F1–F3 sigue siendo de noticias reales y falsas.
 
 ## 2. Conjunto `datasets/comun_v2/` (`VERSION = "comun_v2.0"`)
@@ -96,4 +96,4 @@ Prueba de sátira (42 artículos de sitios retenidos, recall de «falsa» por ar
 
 ## 8. Cambios en el repositorio
 
-`datos_comunes/construir_comun.py` (sátira, retenidos, muestra, cambios respecto al anterior, `VERSION`), `datos_comunes/comun.py`, `datos_comunes/cruces.py`, `bilstm/entrenar.py` y `mBERT/entrenar.py` (nombres de brazo), `datos_comunes/comparar_candidato.py` (nuevo), `datos_comunes/tests/test_conjunto_satira.py` (nuevo), `docs/mejora_modelos/01_PLAN_COMUN.md` (nota).
+`datos_comunes/construir_comun.py` (sátira, retenidos, muestra, cambios respecto al anterior, `VERSION`), `datos_comunes/comun.py`, `datos_comunes/cruces.py`, `bilstm/entrenar.py` y `mBERT/entrenar.py` (nombres de brazo), `datos_comunes/comparar_candidato.py` (nuevo), `datos_comunes/tests/test_conjunto_satira.py` (nuevo).

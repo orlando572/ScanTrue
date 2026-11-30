@@ -241,7 +241,7 @@ Estas son predicciones estadísticas de los modelos. La salida de cada uno se co
 
 ## 5. Se forma el resultado conjunto
 
-**Fragmentos de `AnalysisService.analyze()`**, en [`backend/services/analysis.py`](../services/analysis.py). Usa solo modelos con `estado == "ok"`. Si responden ambos, compara sus clases. La probabilidad conjunta la calcula `Combination.combine()`: si responde uno, se usa su probabilidad calibrada; si responden los dos, se combinan sus logits calibrados con **0,2 para el BiLSTM y 0,8 para BETO** (calibración conjunta, [04_CALIBRACION_CONJUNTA.md](../../docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md)). Devuelve las predicciones individuales, la probabilidad combinada con la versión de la combinación, el texto utilizado y si hubo recorte.
+**Fragmentos de `AnalysisService.analyze()`**, en [`backend/services/analysis.py`](../services/analysis.py). Usa solo modelos con `estado == "ok"`. Si responden ambos, compara sus clases. La probabilidad conjunta la calcula `Combination.combine()`: si responde uno, se usa su probabilidad calibrada; si responden los dos, se combinan sus logits calibrados con **0,2 para el BiLSTM y 0,8 para BETO** (calibración conjunta). Devuelve las predicciones individuales, la probabilidad combinada con la versión de la combinación, el texto utilizado y si hubo recorte.
 
 ```python
         successful = [
@@ -260,7 +260,6 @@ Estas son predicciones estadísticas de los modelos. La salida de cada uno se co
                 else "discrepan"
             )
         # Cada modelo ya devuelve su probabilidad calibrada; se combinan sus logits
-        # (docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md).
         probability, used_weights = self.combination.combine(
             {result.modelo: result.probabilidad_falsa for result in successful}
         )

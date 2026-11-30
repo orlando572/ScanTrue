@@ -269,7 +269,6 @@ class AnalysisService:
                 else "discrepan"
             )
         # Cada modelo ya devuelve su probabilidad calibrada; se combinan sus logits
-        # (docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md).
         probability, used_weights = self.combination.combine(
             {result.modelo: result.probabilidad_falsa for result in successful}
         )
