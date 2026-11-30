@@ -1,5 +1,7 @@
 # ScanTrue 🔎
 
+[![CI](https://github.com/orlando572/ScanTrue/actions/workflows/ci.yml/badge.svg)](https://github.com/orlando572/ScanTrue/actions/workflows/ci.yml)
+
 Extensión para Chrome y Chromium que analiza texto seleccionado en páginas web. Usa una API local con dos modelos, un BiLSTM y BETO (BERT en español), cuyas probabilidades se calibran y combinan; Supabase gestiona la autenticación y el historial.
 
 ## Tecnologías 🧰
