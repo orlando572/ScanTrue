@@ -376,6 +376,9 @@ class CombinationForModelsTests(unittest.TestCase):
             Combination.for_models(contracts, {"bilstm": 0.5, "mbert": 0.6}, calibrated)
 
     def test_catalogo_del_repositorio(self):
+        pesos = Path(__file__).resolve().parents[2] / "datasets/mbert_produccion/modelo/best_model/model.safetensors"
+        if not pesos.is_file() or pesos.read_bytes()[:40].startswith(b"version https://git-lfs"):
+            self.skipTest("Sin los pesos reales de mBERT (`git lfs pull`), p. ej. en el CI")
         catalog = ModelCatalog()
         defaults = catalog.defaults()
         calibrated = Combination.load(COMBINATION_FILE)
