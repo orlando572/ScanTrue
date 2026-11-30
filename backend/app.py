@@ -172,7 +172,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=web_origins(),
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "ngrok-skip-browser-warning"],
     expose_headers=["Content-Disposition"],
 )
 
