@@ -101,6 +101,20 @@ La URL cambia cada vez que se arranca y solo funciona mientras esta PC esté enc
 
 > **Aviso:** el panel `/admin` también queda expuesto a internet. Usa una contraseña fuerte en la cuenta de administración.
 
+### Demo pública con URL fija (ngrok)
+
+Cloudflare cambia la URL en cada arranque. Con el dominio estático gratuito de ngrok la URL es siempre la misma, así que la extensión se compila una vez y el `.zip` de la web sirve a cualquiera:
+
+1. Crea una cuenta gratis en [ngrok](https://ngrok.com) e instala ngrok v3.
+2. Guarda tu token (lo ejecutas tú; **nunca va al repositorio**): `ngrok config add-authtoken <token>`.
+3. En el panel de ngrok (Universal Gateway > Domains) reclama tu dominio estático gratuito, p. ej. `algo.ngrok-free.app`.
+4. Añade a `backend/.env` la línea `NGROK_DOMAIN=algo.ngrok-free.app` (no es secreta; también vale como variable de entorno).
+5. Lanza `./levantar.sh --publico`. Con `NGROK_DOMAIN` usa ngrok; sin ella, el túnel de Cloudflare de arriba. El script abre el túnel, recompila la extensión con `https://algo.ngrok-free.app/api` y regenera `web/public/scantrue-extension.zip`. Al parar (Ctrl+C) restaura el `.zip` y recompila la extensión para la API local; recarga la extensión en `chrome://extensions`.
+
+La primera vez que alguien abre la web, ngrok muestra una página de aviso: basta pulsar «Visit Site». Las peticiones a la API llevan la cabecera `ngrok-skip-browser-warning`, así que la extensión y la web no la ven.
+
+Para instalar la extensión desde el `.zip` de la web: descárgalo y descomprímelo, abre `chrome://extensions`, activa el **modo desarrollador** y pulsa **Cargar descomprimida** eligiendo la carpeta. Solo funciona mientras la PC que ejecuta el script siga encendida.
+
 ### Paso a paso
 
 Desde la raíz del repositorio:
