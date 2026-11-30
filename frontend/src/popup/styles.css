@@ -1602,7 +1602,11 @@ summary:focus-visible,
 }
 .notice-row:hover { background: var(--color-surface-2); }
 .notice-row:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.notice-result { color: var(--color-acid); font-size: 12px; font-weight: 400; line-height: 16px; }
+.notice-result { color: var(--color-acid); font-size: 13px; font-weight: 600; line-height: 17px; }
+.notice-result--real { color: var(--color-real); }
+.notice-result--false { color: var(--color-false); }
+.notice-result--misleading { color: var(--color-orange); }
+.notice-result--unverified { color: var(--color-muted); }
 .notice-row--unread .notice-result { font-weight: 700; }
 .notice-dot { width: 8px; height: 8px; flex: none; margin-top: 8px; background: var(--color-coral); box-shadow: 0 0 6px var(--color-coral); }
 .screen-header .notice-switch { margin-top: 6px; }

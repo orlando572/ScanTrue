@@ -10,7 +10,7 @@ function NoticeRow({ notice, index, onOpen }) {
     <button type="button" className={`notice-row${shown.unread ? ' notice-row--unread' : ''}`} onClick={() => onOpen(shown.id)}>
       <span className="min-w-0 flex-1 text-left">
         <span className="history-date">{shown.day}</span>
-        <span className="notice-result mt-1 block">{shown.conclusion}</span>
+        <span className={`notice-result notice-result--${shown.tone} mt-1 block`}>{shown.conclusion}</span>
         <span className="history-preview mt-1 text-[12px] leading-4 text-muted">{shown.preview}</span>
       </span>
       {shown.unread && <span className="notice-dot" role="img" aria-label="Sin leer" />}
