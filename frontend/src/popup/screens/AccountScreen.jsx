@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { sendExtensionMessage } from '../extension-message.js';
 import ScreenHeader from '../components/ScreenHeader.jsx';
 import HudLoader from '../components/HudLoader.jsx';
-import ServerSetting from '../components/ServerSetting.jsx';
 
 function AccountIcon() {
   return <div className="account-art" aria-hidden="true"><svg viewBox="0 0 112 112" fill="none" stroke="currentColor" strokeLinecap="square">
@@ -107,7 +106,6 @@ export default function AccountScreen({ notice, noticeMs = 6000, onBack, onLogin
           {account.kind !== 'pending_confirmation' && <button type="button" className="secondary-button mt-3" onClick={onRegister}>Crear cuenta</button>}
         </>}
       </div>
-      <ServerSetting />
     </>}
   </section>;
 }

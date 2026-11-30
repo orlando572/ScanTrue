@@ -95,7 +95,7 @@ Para enseñar ScanTrue desde esta PC a otras personas, sin cuenta ni configurar 
 Necesita `cloudflared` instalado. El script levanta todo como siempre, abre un túnel rápido de Cloudflare hacia la web (la API sale por la misma URL, bajo `/api`) e imprime:
 
 - **Web:** `https://xxxx.trycloudflare.com`. Es la dirección que se comparte.
-- **Extensión:** `https://xxxx.trycloudflare.com/api`. En el panel de la extensión, `Cuenta > Servidor`, pégala y pulsa «Guardar servidor». «Restablecer» vuelve a la API local.
+- **Extensión:** el script recompila `frontend/dist` con la URL del túnel (`SCANTRUE_API_BASE=<url>/api npm --prefix frontend run build`). Recarga la extensión en `chrome://extensions`; para volver a la API local, `npm --prefix frontend run build`.
 
 La URL cambia cada vez que se arranca y solo funciona mientras esta PC esté encendida y el script siga corriendo (Ctrl+C cierra también el túnel). No se puede combinar con `--sin-web`. El registro del túnel queda en `backend/.local/logs/tunel.log`.
 

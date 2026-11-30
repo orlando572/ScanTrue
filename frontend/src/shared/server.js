@@ -1,7 +1,8 @@
-// Dirección del servidor (API) de ScanTrue. Por defecto es la API local; se puede cambiar desde
-// el panel (Cuenta > Servidor) para usar una demo pública, p. ej. https://xxxx.trycloudflare.com/api.
+// Dirección del servidor (API) de ScanTrue. Se fija al compilar la extensión: por defecto la API
+// local; `SCANTRUE_API_BASE=https://xxxx.trycloudflare.com/api npm run build` la apunta a una demo
+// pública (lo hace `./levantar.sh --publico`). Vite y esbuild sustituyen __SCANTRUE_API_BASE__.
+/* global __SCANTRUE_API_BASE__ */
 export const DEFAULT_API_BASE = 'http://127.0.0.1:8000';
-export const SERVER_KEY = 'apiBase';
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
@@ -16,27 +17,19 @@ export function normalizeApiBase(value) {
   return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
 }
 
-// Lee el ajuste en cada llamada, así un cambio se aplica sin reiniciar la extensión.
-// Si no hay almacenamiento o el valor no es válido, se usa la API local.
+// Valor para `define` de Vite y esbuild a partir de SCANTRUE_API_BASE; falla si no es válido.
+export function buildApiBaseDefine(env = process.env) {
+  const raw = env.SCANTRUE_API_BASE?.trim();
+  if (!raw) return JSON.stringify('');
+  const base = normalizeApiBase(raw);
+  if (!base) throw new Error(`SCANTRUE_API_BASE no es válida (https:// o http local): ${raw}`);
+  return JSON.stringify(base);
+}
+
+const BUILD_API_BASE = typeof __SCANTRUE_API_BASE__ === 'string' ? __SCANTRUE_API_BASE__ : '';
+export const API_BASE = normalizeApiBase(BUILD_API_BASE) ?? DEFAULT_API_BASE;
+
+// Asíncrona para no cambiar a quienes la llaman.
 export async function getApiBase() {
-  try {
-    const stored = (await globalThis.chrome?.storage?.local?.get(SERVER_KEY))?.[SERVER_KEY];
-    return normalizeApiBase(stored) ?? DEFAULT_API_BASE;
-  } catch {
-    return DEFAULT_API_BASE;
-  }
-}
-
-// Guarda la dirección y devuelve la forma normalizada; lanza si no es válida.
-export async function setApiBase(value) {
-  const base = normalizeApiBase(value);
-  if (!base) throw new Error('Escribe una dirección https:// válida (p. ej. https://xxxx.trycloudflare.com/api).');
-  if (base === DEFAULT_API_BASE) await chrome.storage.local.remove(SERVER_KEY);
-  else await chrome.storage.local.set({ [SERVER_KEY]: base });
-  return base;
-}
-
-export async function resetApiBase() {
-  await chrome.storage.local.remove(SERVER_KEY);
-  return DEFAULT_API_BASE;
+  return API_BASE;
 }
