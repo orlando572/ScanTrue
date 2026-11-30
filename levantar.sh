@@ -116,23 +116,29 @@ mkdir -p "$LOGS"
 # ── Parada ordenada ─────────────────────────────────────────────────
 PIDS=()
 EXTENSION_MODIFICADA=0
+descendientes() {  # descendientes <pid>: PIDs de hijos, nietos…
+  local hijo
+  for hijo in $(pgrep -P "$1" 2>/dev/null); do echo "$hijo"; descendientes "$hijo"; done
+}
+
 parar() {
   trap - INT TERM EXIT
   if ((${#PIDS[@]})); then
     echo; amarillo "Parando ScanTrue…"
-    # Primero los hijos (npm no cierra el Vite que lanza) y luego cada servicio.
-    for pid in "${PIDS[@]}"; do pkill -TERM -P "$pid" 2>/dev/null || true; done
-    kill -TERM "${PIDS[@]}" 2>/dev/null || true  # Anvil guarda su estado al recibir TERM
+    # Todos los descendientes, no solo los PIDs lanzados: npm -> sh -> node (Vite) quedaba huérfano.
+    local todos=()
+    for pid in "${PIDS[@]}"; do todos+=("$pid" $(descendientes "$pid")); done
+    kill -TERM "${todos[@]}" 2>/dev/null || true  # Anvil guarda su estado al recibir TERM
     for ((i = 0; i < 20; i++)); do
       vivos=0
-      for pid in "${PIDS[@]}"; do kill -0 "$pid" 2>/dev/null && vivos=1; done
+      for pid in "${todos[@]}"; do kill -0 "$pid" 2>/dev/null && vivos=1; done
       ((vivos)) || break
       sleep 1
     done
-    for pid in "${PIDS[@]}"; do
+    for pid in "${todos[@]}"; do
       if kill -0 "$pid" 2>/dev/null; then
         amarillo "  • El proceso $pid no se paró en 20 s; se fuerza."
-        pkill -KILL -P "$pid" 2>/dev/null || true; kill -KILL "$pid" 2>/dev/null || true
+        kill -KILL "$pid" 2>/dev/null || true
       fi
     done
     wait "${PIDS[@]}" 2>/dev/null || true
