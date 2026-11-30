@@ -30,7 +30,7 @@ Código compartido con mBERT en [`datos_comunes/`](../datos_comunes/README.md): 
 | Calibración | temperatura T = 8,4468 en `contrato.json` (calibración conjunta) | ninguna |
 | Resultados | [RESULTADOS_MODELO_NUEVO.md](docs/RESULTADOS_MODELO_NUEVO.md) | [RESULTADOS_PRODUCCION.md](docs/RESULTADOS_PRODUCCION.md) |
 
-Los dos usan la misma arquitectura (`modelo.py`: fastText CC 300 d → BiLSTM de 64 por dirección → estado final → lineal) y leen como máximo 192 tokens. El backend carga B6 a través de su `contrato.json` y lo combina con BETO (20 % BiLSTM, 80 % BETO, [04_CALIBRACION_CONJUNTA.md](../docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md)).
+Los dos usan la misma arquitectura (`modelo.py`: fastText CC 300 d → BiLSTM de 64 por dirección → estado final → lineal) y leen como máximo 192 tokens. El backend carga B6 a través de su `contrato.json` y lo combina con BETO (20 % BiLSTM, 80 % BETO).
 
 ## Preparar el entorno
 

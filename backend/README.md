@@ -84,8 +84,7 @@ predicciones; ambos ejes usan el orden `falsa`, `real`. Los catálogos
 (`backend/metrics/evaluaciones.json` y `mbert_evaluaciones.json`) se generan con
 `datos_comunes/publicar_metricas.py`; los de octubre quedan en
 `backend/metrics/archivo_octubre/`. Incluyen también la prueba congelada, evaluada una sola vez
-(toda y solo FalleDesinfo, la única fuente nueva); ver
-[docs/mejora_modelos/05_PRUEBA_CONGELADA.md](../docs/mejora_modelos/05_PRUEBA_CONGELADA.md).
+(toda y solo FalleDesinfo, la única fuente nueva).
 
 ## Registro verificable local
 
@@ -177,7 +176,7 @@ La web (`web/`, ver [su README](../web/README.md)) usa estas rutas. Todas leen y
   - **Configuración** (`backend/.env.example`, sin valores): `VERIFICATION_ENABLED` (**apagada por omisión**), `LLM_BASE_URL`, `LLM_MODEL`, `LLM_TIMEOUT`, `LLM_API_KEY`, `SEARCH_PROVIDER` y `SEARCH_API_KEY` (Tavily), `FACTCHECK_API_KEY` (vacía = sin fuente previa), y los límites `VERIFICATION_MAX_QUERIES`, `VERIFICATION_MAX_PAGES` y tiempos.
   - **Rutas:** `GET /admin/verificacion` (estado de la cola), `POST /admin/casos/{id}/verificacion/reintentar`, `POST /admin/verificacion/pausar` y `/reanudar`, filtro `verificacion` en `GET /admin/casos`, `verificacion_web` en `/publico/analisis` y la clave `llm` en `/salud`.
   - **LLM desde el panel (issue #18, migración `016_config_llm.sql`):** la página «Verificación con IA» (`/admin/verificacion-ia`) agrega, edita, borra y activa proveedores (cualquier URL compatible con OpenAI) (la clave es obligatoria al crear, y si se cambia la URL hay que escribirla de nuevo; un interruptor desactiva el modo de razonamiento, recomendado en GLM), fija el máximo de tokens, tiempo de espera y el interruptor de la verificación, prueba la conexión y muestra los últimos cambios. Las claves se guardan cifradas (Fernet) con `LLM_CONFIG_SECRET` (comando para generarla en `backend/.env.example`) y nunca vuelven a la web. Prioridad: proveedor activo del panel, y si no hay, el `.env` (`LLM_PROVIDER`, `LLM_API_KEY`...); el interruptor del panel, si existe, manda sobre `VERIFICATION_ENABLED`. Se lee la configuración vigente en cada verificación (caché de 15 s invalidada al guardar). Rutas bajo `/admin/llm` (`/proveedores`, `/proveedores/{id}/activar`, `/proveedores/{id}/probar`, `/parametros`, `/cambios`). Tablas `config_llm_proveedores`, `config_llm_parametros` y `config_llm_cambios`, solo para `service_role`. Con `VERIFICATION_ENABLED` vacío, el primer encendido desde el panel necesita reiniciar la API una vez.
-  - **Estado:** funciona de punta a punta con datos reales, pero la regla de conclusión se equivoca con facilidad y **no debe encenderse donde el público vea resultados** hasta cerrar la evaluación de la Fase 7. Detalle y mediciones: [docs/llm/ESTADO_LLM.md](../docs/llm/ESTADO_LLM.md).
+  - **Estado:** funciona de punta a punta con datos reales, pero la regla de conclusión se equivoca con facilidad y **no debe encenderse donde el público vea resultados** hasta cerrar la evaluación de la Fase 7.
 
 - **Calibración:** `services/calibration.py` calibra una pareja con `calibrar_predicciones` (el motor de `datos_comunes/calibrar_conjunto.py`) y guarda en `datasets/calibraciones/` contratos calibrados que apuntan a los mismos pesos. El registro usa la combinación calibrada de la pareja desplegada. Detalle: [docs/CALIBRACION_PANEL.md](docs/CALIBRACION_PANEL.md).
 - **Entrenamiento:** `services/training.py` lanza `bilstm/entrenar.py reentrenar` o `mBERT/entrenar.py reentrenar` en otro proceso (uno a la vez), lee su progreso del registro y deja el modelo en `datasets/entrenamientos/`, donde el catálogo lo detecta como «Pendiente de calibrar». No toca lo desplegado. Detalle: [docs/ENTRENAMIENTO_PANEL.md](docs/ENTRENAMIENTO_PANEL.md).
@@ -269,8 +268,7 @@ resultado válido y el otro indica `fallo`. Si ninguno responde, la API devuelve
 503. El resultado unificado usa los modelos reales disponibles: con uno solo,
 su peso aplicado es 1; con ambos, se combinan sus logits calibrados con BETO 0,80
 y BiLSTM 0,20: `sigmoide(0,2 · logit(p_bilstm) + 0,8 · logit(p_beto))`. Los pesos
-y temperaturas salen de la calibración conjunta
-([docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md](../docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md));
+y temperaturas salen de la calibración conjunta;
 `ANALYSIS_MBERT_WEIGHT` ya no se usa. `version_regla` sigue siendo
 `media_ponderada_v1` porque la base de datos solo acepta ese valor;
 `version_combinacion` identifica la combinación aplicada. Cada respuesta válida guarda en Supabase el
@@ -318,7 +316,7 @@ Cada análisis del historial (`GET /analisis`, `GET /analisis/{id}`) y de la web
 (`GET /publico/analisis`, `GET /publico/analisis/{id}`) trae `comprobacion`:
 `pendiente`, `comprobada_llm`, `comprobada_admin` o `no_comprobada`, con la fecha,
 la conclusión del LLM y la decisión del administrador (reglas en
-`services/comprobacion.py`; contrato en `docs/avisos/contrato_issue_20.md`).
+`services/comprobacion.py`).
 `verificaciones_web` y `revisiones` solo las lee `service_role`, así que el backend las
 pide con `SUPABASE_SECRET_KEY`, en una consulta por página y filtrando por los ids ya obtenidos.
 

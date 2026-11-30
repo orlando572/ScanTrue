@@ -5,7 +5,7 @@ lo procesa y guarda el resultado; si falla, lo devuelve a la cola con espera cre
 `fallida` con su causa (D11). `process` es la verificación real (`verificador.Verificador`); el resultado
 fijo `placeholder_process` de la Fase 2 solo sirve para probar la cola.
 
-Se puede **pausar** sin perder la cola (docs/llm/PLAN_INCREMENTO_2.md, 4.7): en pausa no reclama
+Se puede **pausar** sin perder la cola: en pausa no reclama
 casos nuevos; el que esté en proceso termina. La pausa vive en memoria: al reiniciar la API el
 trabajador vuelve a correr si VERIFICATION_ENABLED sigue encendido.
 """

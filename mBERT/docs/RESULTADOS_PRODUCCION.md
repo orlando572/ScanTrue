@@ -81,7 +81,7 @@ Matrices en orden `[real, falsa]` (filas = etiqueta real, columnas = predicción
 - **Solo se guardaron clases en validación** (`predictions_validation.jsonl` tiene `pred`, no probabilidades): no sirven para calibrar ni combinar.
 - **Pruebas retrospectivas:** prueba y externa ya se habían observado en fases anteriores. La prueba inédita del paso 7 no se llegó a ejecutar por falta de un conjunto apto.
 
-Todo esto motivó el plan nuevo ([03_PLAN_MBERT.md](../../docs/mejora_modelos/03_PLAN_MBERT.md)): conjunto común `comun_v1`, validación dejando una fuente fuera y predicciones con logits. Los resultados nuevos van en [RESULTADOS_MODELO_NUEVO.md](RESULTADOS_MODELO_NUEVO.md).
+Todo esto motivó el plan nuevo: conjunto común `comun_v1`, validación dejando una fuente fuera y predicciones con logits. Los resultados nuevos van en [RESULTADOS_MODELO_NUEVO.md](RESULTADOS_MODELO_NUEVO.md).
 
 ## Cómo lo usa la app
 

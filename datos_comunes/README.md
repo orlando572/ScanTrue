@@ -1,6 +1,6 @@
 # Código común a BiLSTM y mBERT
 
-Construye el conjunto común `datasets/comun_v1/`, lo lee por pliegues y evalúa las predicciones de cualquier modelo con las mismas métricas. Plan: [docs/mejora_modelos/01_PLAN_COMUN.md](../docs/mejora_modelos/01_PLAN_COMUN.md).
+Construye el conjunto común `datasets/comun_v1/`, lo lee por pliegues y evalúa las predicciones de cualquier modelo con las mismas métricas.
 
 ```
 datos_comunes/
@@ -41,6 +41,6 @@ bilstm/.venv/bin/python datos_comunes/calibrar_conjunto.py --sobrescribir
 bilstm/.venv/bin/python -m unittest discover -s datos_comunes/tests
 ```
 
-`calibrar_conjunto.py` lee las predicciones fuera de pliegue de los dos modelos finales y escribe `datasets/comun_v1_corridas/calibracion/`. Su motor, `calibrar_predicciones`, es el que usa el panel (Administración → Calibración): admite cualquier pareja con predicciones fuera de pliegue y temperaturas a mano, y con B6 + M3b da el mismo resultado. Decisiones y cifras en [docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md](../docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md).
+`calibrar_conjunto.py` lee las predicciones fuera de pliegue de los dos modelos finales y escribe `datasets/comun_v1_corridas/calibracion/`. Su motor, `calibrar_predicciones`, es el que usa el panel (Administración → Calibración): admite cualquier pareja con predicciones fuera de pliegue y temperaturas a mano, y con B6 + M3b da el mismo resultado.
 
 `construir_comun.py` usa el tokenizador de `bilstm/modelo.py`, para que el mínimo de 100 tokens coincida con el del backend.

@@ -1,6 +1,6 @@
 # mBERT de ScanTrue
 
-Clasificador de noticias falsas en español basado en un transformer. Plan en curso: [docs/mejora_modelos/03_PLAN_MBERT.md](../docs/mejora_modelos/03_PLAN_MBERT.md).
+Clasificador de noticias falsas en español basado en un transformer.
 
 ```
 mBERT/
@@ -69,7 +69,7 @@ Pruebas:
 
 ## Modelo de producción
 
-Desde el 11 nov 2026 la app usa **BETO M3b** (`dccuchile/bert-base-spanish-wwm-cased` + brazo `usmsc`), semilla 42, 256 tokens, etiquetas `0 = real`, `1 = falsa`, temperatura T = 2,1347 y umbral 0,5. F1 macro de artículo 0,721 en la validación por fuente ([docs/RESULTADOS_MODELO_NUEVO.md](docs/RESULTADOS_MODELO_NUEVO.md)). Lo carga [`backend/models/mbert.py`](../backend/models/mbert.py) a partir de `datasets/mbert_produccion/modelo/contrato.json`, verificando los SHA-256 antes de inferir, y se combina con el BiLSTM (80 % BETO, 20 % BiLSTM; [04_CALIBRACION_CONJUNTA.md](../docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md)). La clave interna sigue siendo `mbert`.
+Desde el 11 nov 2026 la app usa **BETO M3b** (`dccuchile/bert-base-spanish-wwm-cased` + brazo `usmsc`), semilla 42, 256 tokens, etiquetas `0 = real`, `1 = falsa`, temperatura T = 2,1347 y umbral 0,5. F1 macro de artículo 0,721 en la validación por fuente ([docs/RESULTADOS_MODELO_NUEVO.md](docs/RESULTADOS_MODELO_NUEVO.md)). Lo carga [`backend/models/mbert.py`](../backend/models/mbert.py) a partir de `datasets/mbert_produccion/modelo/contrato.json`, verificando los SHA-256 antes de inferir, y se combina con el BiLSTM (80 % BETO, 20 % BiLSTM). La clave interna sigue siendo `mbert`.
 
 El mBERT de octubre (`google-bert/bert-base-multilingual-cased`, 512 tokens, semilla 43; F1 macro 0,600 en la externa de 569) se conserva sin uso en `datasets/mbert_produccion/archivo_octubre/`. Detalle en [docs/RESULTADOS_PRODUCCION.md](docs/RESULTADOS_PRODUCCION.md).
 
