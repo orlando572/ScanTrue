@@ -85,8 +85,23 @@ if ((PUBLICO)); then
   fi
   NGROK_DOMAIN="${NGROK_DOMAIN#http://}"; NGROK_DOMAIN="${NGROK_DOMAIN#https://}"; NGROK_DOMAIN="${NGROK_DOMAIN%%/*}"
   if [[ -n "$NGROK_DOMAIN" ]]; then
-    command -v ngrok >/dev/null 2>&1 \
-      || fallo "Falta ngrok (v3) para usar NGROK_DOMAIN: https://ngrok.com/download (o quita NGROK_DOMAIN para usar Cloudflare)."
+    # El ngrok de snap no acepta señales de otros procesos (confinamiento): Ctrl+C no lo pararía.
+    # Se usa una copia sin confinar en backend/.tools/ngrok (binario estático), hecha aquí si hace falta.
+    NGROK="$TOOLS/ngrok"
+    if [[ ! -x "$NGROK" ]]; then
+      if [[ -x /snap/ngrok/current/ngrok ]]; then
+        mkdir -p "$TOOLS" && cp /snap/ngrok/current/ngrok "$NGROK" && chmod +x "$NGROK"
+      elif command -v ngrok >/dev/null 2>&1; then
+        NGROK=$(command -v ngrok)
+      else
+        fallo "Falta ngrok (v3) para usar NGROK_DOMAIN: https://ngrok.com/download (o quita NGROK_DOMAIN para usar Cloudflare)."
+      fi
+    fi
+    # La copia sin confinar no ve la configuración de snap (donde quedó el authtoken): se le indica.
+    NGROK_ARGS=()
+    if [[ ! -f "$HOME/.config/ngrok/ngrok.yml" && -f "$HOME/snap/ngrok/current/.config/ngrok/ngrok.yml" ]]; then
+      NGROK_ARGS=(--config "$HOME/snap/ngrok/current/.config/ngrok/ngrok.yml")
+    fi
   else
     command -v cloudflared >/dev/null 2>&1 \
       || fallo "Falta cloudflared (necesario para --publico): https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/ (o ejecuta sin --publico)."
@@ -105,7 +120,21 @@ parar() {
   trap - INT TERM EXIT
   if ((${#PIDS[@]})); then
     echo; amarillo "Parando ScanTrue…"
+    # Primero los hijos (npm no cierra el Vite que lanza) y luego cada servicio.
+    for pid in "${PIDS[@]}"; do pkill -TERM -P "$pid" 2>/dev/null || true; done
     kill -TERM "${PIDS[@]}" 2>/dev/null || true  # Anvil guarda su estado al recibir TERM
+    for ((i = 0; i < 20; i++)); do
+      vivos=0
+      for pid in "${PIDS[@]}"; do kill -0 "$pid" 2>/dev/null && vivos=1; done
+      ((vivos)) || break
+      sleep 1
+    done
+    for pid in "${PIDS[@]}"; do
+      if kill -0 "$pid" 2>/dev/null; then
+        amarillo "  • El proceso $pid no se paró en 20 s; se fuerza."
+        pkill -KILL -P "$pid" 2>/dev/null || true; kill -KILL "$pid" 2>/dev/null || true
+      fi
+    done
     wait "${PIDS[@]}" 2>/dev/null || true
   fi
   if ((EXTENSION_MODIFICADA)); then
@@ -116,7 +145,9 @@ parar() {
       || amarillo "⚠ No se pudo recompilar la extensión local. Mira $LOGS/extension.log"
   fi
 }
-trap parar INT TERM EXIT
+trap 'parar; exit 130' INT
+trap 'parar; exit 143' TERM
+trap parar EXIT
 
 # ── Anvil ───────────────────────────────────────────────────────────
 if ((CON_BLOCKCHAIN)); then
@@ -168,7 +199,7 @@ if ((PUBLICO)); then
   : >"$LOGS/tunel.log"
   if [[ -n "$NGROK_DOMAIN" ]]; then
     # Dominio estático de ngrok: la URL es fija y se conoce de antemano.
-    ngrok http 5174 --url="https://$NGROK_DOMAIN" --log=stdout >"$LOGS/tunel.log" 2>&1 &
+    "$NGROK" http 5174 --url="https://$NGROK_DOMAIN" --log=stdout "${NGROK_ARGS[@]}" >"$LOGS/tunel.log" 2>&1 &
     PID_TUNEL=$!
     PIDS+=("$PID_TUNEL")
     LISTO=0
