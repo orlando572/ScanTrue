@@ -22,6 +22,7 @@ npm run dev        # http://127.0.0.1:5174
 ```
 
 - La API se busca en `http://127.0.0.1:8000`. Para otra dirección, crea `web/.env.local` con `VITE_API_BASE=https://…`.
+- El servidor de Vite reenvía `/api/*` a la API local (sin el prefijo `/api`). `./levantar.sh --publico` arranca la web con `VITE_API_BASE=/api` para que, detrás de un túnel de Cloudflare, el navegador use un solo origen y no haga falta CORS.
 - La API solo acepta a la web desde los orígenes de `WEB_ORIGINS` (`backend/.env`); por defecto, `http://127.0.0.1:5174` y `http://localhost:5174`.
 - `npm run build` genera `dist/`. Es una aplicación de una sola página: el servidor que la publique debe devolver `index.html` para cualquier ruta.
 - `npm test` ejecuta las pruebas de filtros y presentación (`node --test`).

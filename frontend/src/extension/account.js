@@ -1,6 +1,6 @@
 import { ensureSession, getAnalysisOperation, renewSession } from './analysis.js';
+import { getApiBase } from '../shared/server.js';
 
-const API_BASE = 'http://127.0.0.1:8000';
 const SESSION_KEY = 'authSession';
 const PENDING_KEY = 'accountPendingConfirmation';
 
@@ -23,9 +23,10 @@ function apiMessage(data, fallback) {
 }
 
 async function postCredentials(path, email, password, headers = {}) {
+  const apiBase = await getApiBase();
   let response;
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    response = await fetch(`${apiBase}${path}`, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({ correo: email, contrasena: password }),
@@ -146,7 +147,8 @@ export async function closeAccountSession() {
     session = await renewSession(session);
   }
 
-  const send = (token) => fetch(`${API_BASE}/sesiones/cerrar`, {
+  const apiBase = await getApiBase();
+  const send = (token) => fetch(`${apiBase}/sesiones/cerrar`, {
     method: 'POST',
     headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(25_000),
