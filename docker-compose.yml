@@ -1,0 +1,78 @@
+# ScanTrue con Docker: API, web y Anvil con un solo comando (`docker compose up --build`).
+# Requisitos: backend/.env (copia de backend/.env.example) y los pesos descargados (`git lfs pull`).
+# ./levantar.sh sigue sirviendo para desarrollo sin contenedores.
+
+services:
+  anvil:
+    image: ghcr.io/foundry-rs/foundry:stable
+    entrypoint: ["anvil"]
+    command: ["--host", "0.0.0.0", "--port", "8545", "--chain-id", "31337",
+              "--state", "/estado/anvil-state.json", "--state-interval", "5"]
+    user: root  # el volumen nombrado nace con dueño root
+    stop_grace_period: 20s  # Anvil guarda su estado al recibir SIGTERM
+    volumes:
+      - anvil-estado:/estado
+    ports:
+      - "127.0.0.1:8545:8545"
+    healthcheck:
+      test: ["CMD", "cast", "block-number", "--rpc-url", "http://127.0.0.1:8545"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Servicio de una sola vez: despliega el contrato si falta (contract.json en el volumen de la API).
+  contrato:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: scantrue-api
+    command: ["./backend/docker/desplegar-contrato.sh"]
+    env_file: backend/.env
+    environment:
+      BLOCKCHAIN_RPC_URL: http://anvil:8545
+    volumes:
+      - api-local:/app/backend/.local
+    depends_on:
+      anvil:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: scantrue-api
+    env_file: backend/.env
+    environment:
+      BLOCKCHAIN_RPC_URL: http://anvil:8545
+      MODELOS_BUSCAR_EN: datasets
+      # La web (puerto 5174 del host) y la extensión hablan con la API en http://127.0.0.1:8000.
+      WEB_ORIGINS: http://127.0.0.1:5174,http://localhost:5174
+    volumes:
+      - ./datasets:/app/datasets  # modelos activos; el entrenamiento del panel también escribe aquí
+      - api-local:/app/backend/.local  # contract.json, modelos desplegados, entrenamientos
+    ports:
+      - "8000:8000"
+    depends_on:
+      contrato:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        # Lo usa el navegador, así que apunta al puerto publicado de la API en el host.
+        VITE_API_BASE: ${VITE_API_BASE:-http://127.0.0.1:8000}
+    image: scantrue-web
+    ports:
+      - "5174:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  anvil-estado:
+  api-local:
