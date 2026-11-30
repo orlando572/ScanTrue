@@ -1,6 +1,6 @@
 # Resultados del modelo nuevo (comun_v1.1)
 
-Experimentos de la fase E del plan ([03_PLAN_MBERT.md §7](../../docs/mejora_modelos/03_PLAN_MBERT.md)), ejecutados el 11 nov 2026 con `mBERT/entrenar.py plan` en una RTX 5060 Laptop (8 GB, BF16).
+Experimentos de la fase E del plan, ejecutados el 11 nov 2026 con `mBERT/entrenar.py plan` en una RTX 5060 Laptop (8 GB, BF16).
 
 - **Datos:** `datasets/comun_v1/` v1.1, SHA-256 de `fragmentos_desarrollo.csv` = `c13a9721648a864177d8a1e85de6f5e7e0823430596c3dd75e5d43da0e14aff9`. Etiquetas `real = 0`, `falsa = 1`.
 - **Validación:** dejar una fuente fuera (F1 = v1, F2 = fakedes, F3 = polyglot) y 3 semillas (42, 43, 44). Son 9 corridas por experimento.
@@ -98,7 +98,7 @@ Se generó el 11 nov 2026 con `mBERT/entrenar.py final`, en `datasets/comun_v1_c
   - `promediar_logits_semillas` queda en `null` porque lo decide Orlando con las predicciones fuera de pliegue (§8.3);
   - la temperatura queda en `temperatura = 1.0` con `temperatura_provisional = true` hasta que Orlando la calibre (§8.4).
 - El tokenizador guardado da los mismos IDs que el de BETO base en los 2.878 fragmentos del desarrollo.
-- **Actualización (11 nov 2026):** temperatura calibrada (T = 2,1347), una sola semilla (42) y en producción en `datasets/mbert_produccion/modelo/`. Ver [04_CALIBRACION_CONJUNTA.md](../../docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md).
+- **Actualización (11 nov 2026):** temperatura calibrada (T = 2,1347), una sola semilla (42) y en producción en `datasets/mbert_produccion/modelo/`.
 
 ## Reentrenamiento con `comun_v2.0` (issue #19, 28 nov 2026)
 

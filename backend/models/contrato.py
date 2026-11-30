@@ -1,8 +1,7 @@
 """Contratos de inferencia y combinación calibrada de los modelos de producción.
 
-Cada modelo tiene un `contrato.json` (mismos campos para BiLSTM y mBERT, ver
-docs/mejora_modelos/03_PLAN_MBERT.md §9) y los dos se combinan según
-`datasets/combinacion_produccion/combinacion.json` (docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md).
+Cada modelo tiene un `contrato.json` (mismos campos para BiLSTM y mBERT) y los dos se combinan según
+`datasets/combinacion_produccion/combinacion.json`.
 """
 
 from __future__ import annotations

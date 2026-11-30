@@ -1,4 +1,4 @@
-"""Modelos base de mBERT (03_PLAN_MBERT.md §3.2): registro, descarga fijada y carga local.
+"""Modelos base de mBERT: registro, descarga fijada y carga local.
 
 Cada modelo base vive en `datasets/modelos_base/<clave>/` (fuera de Git) con un `origen.json` que
 registra el repositorio de Hugging Face, la revisión exacta y el SHA-256 de cada archivo. La carga

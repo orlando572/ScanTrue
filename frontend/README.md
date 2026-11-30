@@ -48,8 +48,6 @@ frontend/
 │   │   └── icon-16/32/48/128.png
 │   ├── manifest.json
 │   └── popup-fallback.css
-├── referencias/
-│   └── pNN-concepto.png (imágenes de referencia de las pantallas)
 ├── scripts/
 │   └── build-extension.mjs
 ├── src/

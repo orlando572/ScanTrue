@@ -1,7 +1,6 @@
 # BiLSTM con el conjunto común `comun_v1`: experimentos B0–B8
 
 **Fecha:** 7 de noviembre de 2026
-**Plan:** [02_PLAN_BILSTM.md](../docs/mejora_modelos/02_PLAN_BILSTM.md) y [01_PLAN_COMUN.md](../docs/mejora_modelos/01_PLAN_COMUN.md).
 **Estado (v1.0, ver §0 para v1.1):** B0–B8 ejecutados, modelo final entrenado y temperatura **provisional**. La prueba congelada **no** se ha abierto. El backend no se ha tocado.
 
 ## 0. Actualización: conjunto `comun_v1.1` (7 nov 2026)
@@ -28,9 +27,9 @@ El resto de este documento describe la versión 1.0.
 
 - **Ganador: B6 = receta B0 + brazo `+usmsc`.** F1 macro de artículo **0,582 ± 0,021** (media de pliegues y semillas), frente a 0,524 de B0. Falsas alarmas de artículo 26,1 % (B0: 29,9 %).
 - Ningún cambio de arquitectura ayudó: pooling max+media (+0,003), embeddings congelados (−0,014), oculto 128 (−0,021) y 320 tokens (+0,001) no pasan la regla.
-- **Frente a TF-IDF de caracteres** (0,561): el BiLSTM gana **+0,022** en la métrica de selección, justo por encima del umbral de 0,02 de [02_PLAN_BILSTM.md §4](../docs/mejora_modelos/02_PLAN_BILSTM.md). Pero en el bootstrap pareado por artículo la diferencia es **+0,015, IC 95 % [−0,015; 0,045]**: **no es concluyente**. Ver sección 6.
+- **Frente a TF-IDF de caracteres** (0,561): el BiLSTM gana **+0,022** en la métrica de selección, justo por encima del umbral de 0,02 del plan. Pero en el bootstrap pareado por artículo la diferencia es **+0,015, IC 95 % [−0,015; 0,045]**: **no es concluyente**. Ver sección 6.
 - **Temperatura T = 8,83 (provisional).** El modelo está muy sobreconfiado. Calibrado, ningún fragmento cae en «Muy probablemente verdadero» ni en «Muy probablemente falso»; los niveles 40–60 y 60–80 quedan por debajo de su objetivo (34 % y 47 % de falsas).
-- La validación por fuente es dura: todas las cifras están entre 0,50 y 0,61. Es lo esperado según [01_PLAN_COMUN.md §9](../docs/mejora_modelos/01_PLAN_COMUN.md).
+- La validación por fuente es dura: todas las cifras están entre 0,50 y 0,61. Es lo esperado según el plan del conjunto común.
 
 ## 2. Conjunto común `datasets/comun_v1/`
 

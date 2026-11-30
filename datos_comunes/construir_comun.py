@@ -1,4 +1,4 @@
-"""Construye el conjunto común `datasets/comun_v2/` (docs/mejora_modelos/01_PLAN_COMUN.md §3).
+"""Construye el conjunto común `datasets/comun_v2/`.
 
 Uso: bilstm/.venv/bin/python datos_comunes/construir_comun.py [--tope 400] [--sobrescribir]
 

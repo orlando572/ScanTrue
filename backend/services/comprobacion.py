@@ -1,7 +1,7 @@
 """Calcula el estado «Comprobada» de un análisis a partir de la verificación del LLM y la revisión.
 
 Función pura (sin red ni base de datos): recibe las filas de `verificaciones_web` y `revisiones`
-tal como las devuelve PostgREST. Reglas en docs/avisos/contrato_issue_20.md, sección 1.
+tal como las devuelve PostgREST.
 """
 
 from backend.schemas.comprobacion import Comprobacion

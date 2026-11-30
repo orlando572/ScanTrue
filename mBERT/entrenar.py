@@ -1,7 +1,7 @@
 """Entrenamiento de mBERT (y de BETO, MarIA o XLM-R) con el conjunto común `datasets/comun_v1/`.
 
-Es el único script de entrenamiento de mBERT. Tiene la misma forma que `bilstm/entrenar.py`
-(plan: docs/mejora_modelos/03_PLAN_MBERT.md §5.2 y §6). Subcomandos, en el orden en que se usan:
+Es el único script de entrenamiento de mBERT. Tiene la misma forma que `bilstm/entrenar.py`.
+Subcomandos, en el orden en que se usan:
 
   corrida      Entrena un pliegue con una semilla y guarda sus predicciones (logits).
   experimento  Lanza una configuración en 3 pliegues × 3 semillas y la evalúa.
