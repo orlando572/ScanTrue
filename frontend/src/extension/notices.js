@@ -1,6 +1,6 @@
 import { ensureSession, renewSession } from './analysis.js';
+import { getApiBase } from '../shared/server.js';
 
-const API_BASE = 'http://127.0.0.1:8000';
 const PAGE_SIZE = 20;
 
 export class NoticeError extends Error {
@@ -19,7 +19,8 @@ function checkId(id) {
 
 async function noticeRequest(path, { method = 'GET', body } = {}) {
   let session = await ensureSession();
-  const send = (token) => fetch(`${API_BASE}${path}`, {
+  const apiBase = await getApiBase();
+  const send = (token) => fetch(`${apiBase}${path}`, {
     method,
     headers: {
       Accept: 'application/json',
