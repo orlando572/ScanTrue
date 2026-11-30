@@ -58,7 +58,7 @@ jobs:
           - imagen: backend
             contexto: .
           - imagen: web
-            contexto: web
+            contexto: .  # web/Dockerfile importa ../frontend: contexto en la raíz
     env:
       # Solo se publica a mano (workflow_dispatch con publicar=true), con GITHUB_TOKEN.
       PUBLICAR: ${{ github.event_name == 'workflow_dispatch' && inputs.publicar }}
