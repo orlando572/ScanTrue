@@ -115,6 +115,17 @@ La primera vez que alguien abre la web, ngrok muestra una página de aviso: bast
 
 Para instalar la extensión desde el `.zip` de la web: descárgalo y descomprímelo, abre `chrome://extensions`, activa el **modo desarrollador** y pulsa **Cargar descomprimida** eligiendo la carpeta. Solo funciona mientras la PC que ejecuta el script siga encendida.
 
+### Web pública en GitHub Pages
+
+La web compilada también se publica en <https://orlando572.github.io/ScanTrue/> (workflow `.github/workflows/pages.yml`, en cada push a `main`). Es solo la parte estática: llama a la API de ngrok desde otro origen, así que los visitantes no ven el aviso de ngrok (solo las `fetch` van a ngrok, con la cabecera que lo salta). La sesión del panel y de los invitados vive en `sessionStorage` y viaja en `Authorization`, sin cookies, por lo que cruzar de origen funciona.
+
+1. En GitHub: **Settings > Pages > Source: GitHub Actions**.
+2. Crea la variable de repositorio `PAGES_API_BASE` = `https://graceful-refried-railway.ngrok-free.dev/api` (**Settings > Secrets and variables > Actions > Variables**). El workflow falla con un mensaje claro si no existe.
+3. En `backend/.env` añade `https://orlando572.github.io` (sin ruta) a `WEB_ORIGINS`, p. ej. `WEB_ORIGINS=http://127.0.0.1:5174,http://localhost:5174,https://orlando572.github.io`, y reinicia la API. Con `PAGES_ORIGIN=https://orlando572.github.io ./levantar.sh --publico` el script avisa si falta.
+4. La API sigue en tu PC con `./levantar.sh --publico`. Con la PC apagada la web carga, pero sin API (los datos no aparecen y el análisis falla). La extensión sigue apuntando a la API de ngrok.
+
+Para reproducir el build en local: `WEB_BASE=/ScanTrue/ VITE_API_BASE=<url>/api npm --prefix web run build:pages`.
+
 ### Paso a paso
 
 Desde la raíz del repositorio:
