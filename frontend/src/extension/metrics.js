@@ -1,8 +1,9 @@
-const API_BASE = 'http://127.0.0.1:8000';
+import { getApiBase } from '../shared/server.js';
 
 export async function getPublishedMetrics(model = 'bilstm') {
+  const apiBase = await getApiBase();
   if (model !== 'bilstm' && model !== 'mbert') throw new Error('Modelo no reconocido');
-  const url = model === 'bilstm' ? `${API_BASE}/metricas` : `${API_BASE}/metricas?modelo=mbert`;
+  const url = model === 'bilstm' ? `${apiBase}/metricas` : `${apiBase}/metricas?modelo=mbert`;
   const response = await fetch(url, {
     headers: { Accept: 'application/json' },
     signal: AbortSignal.timeout(10_000),

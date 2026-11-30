@@ -31,7 +31,8 @@
     "notifications"
   ],
   "host_permissions": [
-    "http://127.0.0.1:8000/*"
+    "http://127.0.0.1:8000/*",
+    "https://*.trycloudflare.com/*"
   ],
   "optional_host_permissions": [
     "http://*/*",
