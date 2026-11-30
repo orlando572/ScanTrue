@@ -1,0 +1,27 @@
+{
+  "mejor_epoca": 4,
+  "epocas_corridas": 4,
+  "f1_macro_articulo_interna": null,
+  "historial": [
+    {
+      "epoca": 1,
+      "perdida": 0.6782826303076922,
+      "embeddings_congelados": false
+    },
+    {
+      "epoca": 2,
+      "perdida": 0.3899186307769342,
+      "embeddings_congelados": false
+    },
+    {
+      "epoca": 3,
+      "perdida": 0.05275900266796729,
+      "embeddings_congelados": false
+    },
+    {
+      "epoca": 4,
+      "perdida": 0.0058585081536252194,
+      "embeddings_congelados": false
+    }
+  ]
+}

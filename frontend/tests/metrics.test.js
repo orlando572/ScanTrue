@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getPublishedMetrics } from '../src/extension/metrics.js';
+import { API_HEADERS } from '../src/shared/server.js';
 import { presentMetrics } from '../src/popup/metrics-presentation.js';
 
 function response(status, data) {
@@ -12,25 +13,25 @@ test('P09 consulta las métricas públicas sin sesión y conserva los datos reci
   const payload = { modelo: 'bilstm', version: 'v1', evaluaciones: [{ conjunto: 'Prueba', exactitud: 0.86 }] };
   globalThis.fetch = async (url, options) => {
     assert.equal(url, 'http://127.0.0.1:8000/metricas');
-    assert.deepEqual(options.headers, { Accept: 'application/json' });
+    assert.deepEqual(options.headers, { ...API_HEADERS, Accept: 'application/json' });
     return response(200, payload);
   };
   try { assert.deepEqual(await getPublishedMetrics(), payload); }
   finally { globalThis.fetch = originalFetch; }
 });
 
-test('P09 consulta las pruebas de mBERT por separado', async () => {
+test('P09 consulta las pruebas de BETO (clave mbert) por separado', async () => {
   const originalFetch = globalThis.fetch;
   const payload = { modelo: 'mbert', evaluaciones: [{ conjunto: 'prueba_bilstm_filtrada', exactitud: 0.94, f1_macro: 0.93 }] };
   globalThis.fetch = async (url, options) => {
     assert.equal(url, 'http://127.0.0.1:8000/metricas?modelo=mbert');
-    assert.deepEqual(options.headers, { Accept: 'application/json' });
+    assert.deepEqual(options.headers, { ...API_HEADERS, Accept: 'application/json' });
     return response(200, payload);
   };
   try {
     assert.deepEqual(await getPublishedMetrics('mbert'), payload);
     const shown = presentMetrics(payload);
-    assert.equal(shown.model, 'mBERT');
+    assert.equal(shown.model, 'BETO');
     assert.equal(shown.evaluations[0].name, 'Prueba');
     assert.equal(shown.evaluations[0].accuracy, '94 %');
     assert.equal(shown.evaluations[0].f1, '93 %');
@@ -87,4 +88,18 @@ test('P09 omite aciertos inválidos y datos ausentes', () => {
   assert.equal(shown.evaluations[0].f1, null);
   assert.equal(shown.evaluations[0].source, null);
   assert.equal(shown.evaluations[0].sourceName, null);
+});
+
+test('P09 destaca la prueba congelada y la validación; el resto queda en «Ver más»', () => {
+  const sets = ['validacion_por_fuente_articulos', 'fuente_no_vista_v1', 'prueba_congelada', 'prueba_congelada_falledesinfo'];
+  const shown = presentMetrics({ modelo: 'mbert', evaluaciones: sets.map((conjunto) => ({ conjunto, n: 10, exactitud: 0.8, f1_macro: 0.7 })) });
+  assert.deepEqual(shown.featured.map((evaluation) => evaluation.set), ['prueba_congelada', 'validacion_por_fuente_articulos']);
+  assert.deepEqual(shown.more.map((evaluation) => evaluation.set), ['fuente_no_vista_v1', 'prueba_congelada_falledesinfo']);
+  assert.match(shown.featured[0].note, /Evaluación final/);
+});
+
+test('P09 sin pruebas conocidas destaca las dos primeras', () => {
+  const shown = presentMetrics({ modelo: 'bilstm', evaluaciones: ['a', 'b', 'c'].map((conjunto) => ({ conjunto, n: 1, exactitud: 0.5 })) });
+  assert.deepEqual(shown.featured.map((evaluation) => evaluation.set), ['a', 'b']);
+  assert.deepEqual(shown.more.map((evaluation) => evaluation.set), ['c']);
 });

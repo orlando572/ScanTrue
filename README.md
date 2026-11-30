@@ -1,90 +1,153 @@
 # ScanTrue 🔎
 
-Extensión para Chrome y Chromium que analiza texto seleccionado en páginas web. Usa una API local con modelos BiLSTM y mBERT; Supabase gestiona la autenticación y el historial.
+[![CI](https://github.com/orlando572/ScanTrue/actions/workflows/ci.yml/badge.svg)](https://github.com/orlando572/ScanTrue/actions/workflows/ci.yml)
+[![Web](https://img.shields.io/badge/web-GitHub%20Pages-7c5cff)](https://orlando572.github.io/ScanTrue/)
 
-## Tecnologías 🧰
+**Detector de noticias falsas en español.** Selecciona el texto de una noticia con la extensión de Chrome y ScanTrue estima si podría ser falsa, la contrasta con fuentes de confianza y publica el resultado para que cualquiera lo consulte.
 
-| Componente | Tecnologías |
+🌐 **Web:** <https://orlando572.github.io/ScanTrue/>
+
+## ✨ Qué hace
+
+- **Dos modelos de IA** (BiLSTM y BETO), calibrados y combinados en un solo resultado.
+- **Verificación en fuentes:** busca la noticia en sitios de confianza y un LLM resume si la respaldan o la desmienten.
+- **Palabras resaltadas** en rojo y verde según cuánto pesan en el resultado.
+- **Avisos** cuando una noticia que analizaste queda comprobada por las fuentes o por el equipo.
+- **«¿Estás de acuerdo?»:** los usuarios votan cada resultado.
+- **Panel de administración:** casos, datasets, entrenamiento, calibración, modelos y configuración del LLM, sin reiniciar la API.
+- **Registro en blockchain** (opcional) de cada análisis.
+
+## 🏗️ Arquitectura
+
+```
+Extensión de Chrome ─┐
+                     ├──► API (FastAPI) ──► Modelos BiLSTM + BETO
+Web (React) ─────────┘         │
+                               ├──► Supabase (autenticación y datos)
+                               ├──► Búsqueda web + LLM (verificación en fuentes)
+                               └──► Anvil (registro blockchain)
+```
+
+## 🧰 Tecnologías
+
+| Parte | Tecnologías |
 | --- | --- |
-| Extensión | JavaScript, React, Vite, Tailwind CSS y Chrome Manifest V3 |
-| API | Python 3.14, FastAPI, PyTorch y Transformers |
-| Base de datos y autenticación | Supabase Auth y PostgreSQL |
-| Modelos | BiLSTM y mBERT |
-| Registro blockchain (opcional) | Solidity, Foundry y Anvil |
+| Extensión | React, Vite, Tailwind CSS, Chrome Manifest V3 |
+| Web | React, Vite, Tailwind CSS |
+| API | Python 3.14, FastAPI, PyTorch, Transformers |
+| Datos | Supabase (Auth y PostgreSQL) |
+| Modelos | BiLSTM (B6) y BETO (M3b), combinados 20/80 |
+| Blockchain | Solidity, Foundry, Anvil |
+| Despliegue | Docker, GitHub Actions, GitHub Pages, ngrok |
 
-El checkpoint BiLSTM está en `datasets/modelos_balanceados/`. Los pesos de mBERT se descargan con Git LFS.
+## 📁 Estructura
 
-## Requisitos
+| Carpeta | Contenido |
+| --- | --- |
+| [`backend/`](backend/README.md) | API, servicios, migraciones y contrato |
+| [`frontend/`](frontend/README.md) | Extensión de Chrome |
+| [`web/`](web/README.md) | Web pública y panel de administración |
+| [`bilstm/`](bilstm/README.md) · [`mBERT/`](mBERT/README.md) | Entrenamiento de cada modelo |
+| [`datos_comunes/`](datos_comunes/README.md) | Preparación y limpieza de los conjuntos |
+| [`datasets/`](datasets/README.md) | Conjuntos, modelos de producción y combinación |
+| [`docs/`](docs/) | Documentación del proyecto |
 
-- Python 3.14
-- Node.js 20.19.x o 22.12+
-- Git LFS
-- Proyecto Supabase
-- Foundry y Solidity 0.8.30, si usarás el registro local en Anvil
+## 🚀 Inicio rápido
 
-## Base de datos 🗄️
+### Requisitos
 
-1. Crea un proyecto en Supabase y habilita los proveedores **Anonymous** y **Email** en Authentication.
-2. Ejecuta en orden las migraciones `backend/db/migrations/001_identity_history.sql` a `005_texto_unico.sql` en el SQL Editor de Supabase.
-3. Copia `backend/.env.example` a `backend/.env` y completa `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SECRET_KEY`. Mantén las claves fuera de Git.
+- Python 3.14 · Node.js 20.19+ o 22.12+ · Git LFS
+- Un proyecto de [Supabase](https://supabase.com)
+- Foundry y Anvil (opcional, para el registro blockchain)
 
-## Ejecutar localmente 🚀
-
-Desde la raíz del repositorio:
-
-1. Descarga los pesos de mBERT:
-
-   ```bash
-   git lfs install
-   git lfs pull
-   ```
-
-2. Instala las dependencias de Python:
-
-   ```bash
-   python3.14 -m venv bilstm/.venv
-   bilstm/.venv/bin/python -m pip install -r bilstm/requirements.txt
-   bilstm/.venv/bin/python -m pip install --target backend/.deps -r backend/requirements.lock
-   ```
-
-3. Inicia la API:
-
-   ```bash
-   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=backend/.deps \
-     bilstm/.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
-   ```
-
-   La API responde en `http://127.0.0.1:8000`. Estado: `/salud`. Documentación: `/docs`.
-
-4. Compila la extensión:
-
-   ```bash
-   npm --prefix frontend ci
-   npm --prefix frontend run build
-   ```
-
-5. En `chrome://extensions`, activa el modo de desarrollador y carga la carpeta `frontend/dist` como extensión descomprimida.
-
-## Registro blockchain local
-
-Para usar el registro opcional, configura `BLOCKCHAIN_PRIVATE_KEY` en `backend/.env` con una cuenta local de Anvil. Compila el contrato:
+### 1. Instalar
 
 ```bash
-forge build --root backend/blockchain --use solc
+git lfs install && git lfs pull        # pesos de BETO
+python3.14 -m venv bilstm/.venv
+bilstm/.venv/bin/python -m pip install -r bilstm/requirements.txt
+bilstm/.venv/bin/python -m pip install --target backend/.deps -r backend/requirements.lock
+npm --prefix frontend ci
+npm --prefix web ci
 ```
 
-Inicia Anvil en una terminal:
+### 2. Configurar
+
+1. En Supabase, activa los proveedores **Anonymous** y **Email** y ejecuta en orden las migraciones de [`backend/db/migrations/`](backend/db/migrations/) (`001` a `017`).
+2. Copia la configuración y completa al menos las claves de Supabase:
+
+   ```bash
+   cp backend/.env.example backend/.env
+   ```
+
+   El resto de variables (LLM, búsqueda web, avisos, blockchain) está explicado en el propio `.env.example`. **Nunca subas `backend/.env` al repositorio.**
+
+### 3. Levantar
 
 ```bash
-anvil --host 127.0.0.1 --port 8545 --chain-id 31337
+./levantar.sh                   # Anvil, API y web (Ctrl+C lo para todo)
+./levantar.sh --sin-blockchain  # sin Anvil
+./levantar.sh --sin-web         # solo Anvil y la API
+./levantar.sh --publico         # además, la expone a internet (ver «Demo pública»)
 ```
 
-Con Anvil activo, despliega el contrato desde otra terminal:
+| Servicio | Dirección |
+| --- | --- |
+| 🌐 Web | <http://127.0.0.1:5174> |
+| 🛠️ Administración | <http://127.0.0.1:5174/admin> |
+| ⚙️ API | <http://127.0.0.1:8000> (documentación en `/docs`) |
+
+Los registros quedan en `backend/.local/logs/`.
+
+### 4. Instalar la extensión
 
 ```bash
-PYTHONPATH=backend/.deps bilstm/.venv/bin/python -m backend.blockchain.deploy
+npm --prefix frontend run build
 ```
 
-Deja Anvil activo mientras uses la API.
+En `chrome://extensions`, activa el **modo de desarrollador**, pulsa **Cargar descomprimida** y elige `frontend/dist`.
 
-La configuración incluida ejecuta la API localmente; este repositorio no define un destino de despliegue remoto para el servidor.
+## 🐳 Docker
+
+Levanta la API, la web y Anvil sin instalar Python, Node ni Foundry:
+
+```bash
+git lfs pull
+cp backend/.env.example backend/.env   # y completa Supabase
+docker compose up --build
+```
+
+Los modelos se montan desde `datasets/` y no van dentro de la imagen. Las direcciones son las mismas que con `levantar.sh`.
+
+## 🌍 Demo pública
+
+La API y los modelos corren en tu PC, y un túnel la hace accesible desde cualquier red:
+
+```bash
+./levantar.sh --publico
+```
+
+- **Con ngrok (URL fija):** añade `NGROK_DOMAIN=tu-dominio.ngrok-free.dev` a `backend/.env`. Necesitas una cuenta gratuita de ngrok y su token (`ngrok config add-authtoken <token>`).
+- **Sin `NGROK_DOMAIN`:** usa un túnel rápido de Cloudflare, con una URL distinta en cada arranque.
+
+El script recompila la extensión y el `.zip` de descarga con la URL pública, y los deja como estaban al parar.
+
+La web publicada en **GitHub Pages** se actualiza en cada push a `main` y llama a la API a través de ngrok. Para eso necesita la variable de repositorio `PAGES_API_BASE` y que `WEB_ORIGINS` incluya `https://orlando572.github.io`.
+
+> ⚠️ Mientras la demo está en marcha, el panel `/admin` también es accesible desde internet. Usa una contraseña fuerte.
+
+## 🧪 Pruebas
+
+```bash
+npm --prefix frontend test
+npm --prefix web test
+bilstm/.venv/bin/python -m pip install pytest
+PYTHONPATH=backend/.deps:. bilstm/.venv/bin/python -m pytest backend/tests datos_comunes/tests bilstm/tests mBERT/tests
+```
+
+GitHub Actions corre todas las pruebas en cada PR (`ci.yml`). Al unir en `main` se construyen las imágenes Docker y la extensión (`cd.yml`), y se publica la web (`pages.yml`).
+
+## 👥 Equipo
+
+- **Orlando** · [@orlando572](https://github.com/orlando572)
+- **Evelyn** · [@Eve3000a](https://github.com/Eve3000a)

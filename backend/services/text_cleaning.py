@@ -4,6 +4,8 @@ import html
 import re
 import unicodedata
 
+from datos_comunes.limpieza import VERSION_LIMPIEZA, limpiar  # noqa: F401
+
 
 HEADING_MARKER = re.compile(r"(?m)^[ \t]{0,3}#{1,6}[ \t]+")
 HTML_ENTITY = re.compile(r"&(?:#[0-9]+|#[xX][0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]+);")
@@ -24,3 +26,11 @@ def clean_news_text(value: str) -> str:
     text = HEADING_MARKER.sub("", text)
     text = EMPHASIS_MARKER.sub(lambda match: match[2] + match[3], text)
     return WHITESPACE.sub(" ", text).strip()
+
+
+def clean_for_models(text: str) -> str:
+    """Texto que leen los modelos: la misma limpieza del entrenamiento (medios, firmas, URLs).
+
+    Si la limpieza lo deja vacío se devuelve el texto de entrada, para no fallar.
+    """
+    return limpiar(text)[0] or text

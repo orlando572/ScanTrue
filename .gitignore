@@ -11,18 +11,46 @@ __pycache__/
 .env.*
 !.env.example
 
+# Herramientas locales de agentes de IA (no son parte del proyecto)
+.agents/
+skills-lock.json
+
 # Jupyter-generated files
 .ipynb_checkpoints/
 
 # Datasets are kept local by default; keep the directory placeholder in Git.
 datasets/**
 !datasets/.gitkeep
+!datasets/README.md
 
-# Checkpoint seleccionado para usar el BiLSTM desde un clon limpio.
-!datasets/modelos_balanceados/
-datasets/modelos_balanceados/**
-!datasets/modelos_balanceados/pequeno_mejorado_fasttext_cc300_s42/
-datasets/modelos_balanceados/pequeno_mejorado_fasttext_cc300_s42/**
-!datasets/modelos_balanceados/pequeno_mejorado_fasttext_cc300_s42/mejor_modelo.pt
-!datasets/modelos_balanceados/pequeno_mejorado_fasttext_cc300_s42/config.json
-!datasets/modelos_balanceados/pequeno_mejorado_fasttext_cc300_s42/resultados.json
+# BiLSTM de producción (B6) y el de octubre archivado, para usarlos desde un clon limpio.
+!datasets/bilstm_produccion/
+datasets/bilstm_produccion/**
+!datasets/bilstm_produccion/modelo/
+datasets/bilstm_produccion/modelo/**
+!datasets/bilstm_produccion/modelo/modelo.pt
+!datasets/bilstm_produccion/modelo/config.json
+!datasets/bilstm_produccion/modelo/resultados.json
+!datasets/bilstm_produccion/modelo/contrato.json
+!datasets/bilstm_produccion/archivo_octubre/
+!datasets/bilstm_produccion/archivo_octubre/modelo/
+datasets/bilstm_produccion/archivo_octubre/modelo/**
+!datasets/bilstm_produccion/archivo_octubre/modelo/mejor_modelo.pt
+!datasets/bilstm_produccion/archivo_octubre/modelo/config.json
+!datasets/bilstm_produccion/archivo_octubre/modelo/resultados.json
+
+# Modelo transformer de producción (BETO, pesos con Git LFS) y el mBERT de octubre archivado.
+!datasets/mbert_produccion/
+datasets/mbert_produccion/**
+!datasets/mbert_produccion/modelo/
+!datasets/mbert_produccion/modelo/**
+!datasets/mbert_produccion/archivo_octubre/
+!datasets/mbert_produccion/archivo_octubre/modelo/
+!datasets/mbert_produccion/archivo_octubre/modelo/**
+
+# Combinación calibrada de los dos modelos que lee el backend.
+!datasets/combinacion_produccion/
+!datasets/combinacion_produccion/combinacion.json
+
+# Resultados de la comparación de modelos (backend/evaluacion/comparar_modelos.py)
+backend/evaluacion/resultados/

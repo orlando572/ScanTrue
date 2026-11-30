@@ -41,17 +41,20 @@ incorporar historial entre identidades.
 
 ## Tareas de implementación
 
-1. **Inferencia BiLSTM — lista:** reutiliza el checkpoint
-   `pequeno_mejorado_fasttext_cc300_s42`, conserva la tokenización del
-   entrenamiento y lo carga una vez por proceso.
-2. **API de análisis — lista:** exige 100 tokens a cada modelo disponible,
-   recorta la entrada a 512 tokens mBERT y BiLSTM lee hasta 192 tokens propios;
+1. **Inferencia — lista (actualizada el 11 nov 2026):** carga el BiLSTM **B6** y
+   **BETO M3b** (clave interna `mbert`) según sus contratos
+   (`datasets/{bilstm,mbert}_produccion/modelo/contrato.json`), verifica sus SHA-256,
+   calibra cada probabilidad con su temperatura y combina los dos modelos según
+   `datasets/combinacion_produccion/combinacion.json` (80 % BETO + 20 % BiLSTM).
+   Detalle en [docs/CAMBIO_MODELOS_CALIBRADOS.md](docs/CAMBIO_MODELOS_CALIBRADOS.md).
+2. **API de análisis — lista:** exige 100 tokens a cada modelo disponible;
+   BETO lee hasta 256 subpalabras y BiLSTM hasta 192 palabras;
    distingue errores de entrada e inferencia y comunica la disponibilidad.
 3. **Identidad e historial — código implementado:** Auth anónimo y por correo,
    tablas con RLS, historial propio e incorporación de registros del invitado.
    El texto y la vista previa cuentan con la migración 004 aplicada.
 4. **Métricas — implementadas:** `GET /metricas` expone BiLSTM y
-   `GET /metricas?modelo=mbert` expone el checkpoint mBERT seleccionado.
+   `GET /metricas?modelo=mbert` expone BETO, con la validación por fuente.
 5. **Blockchain — comprobada localmente:** contrato, cola durable, reintentos,
    estado de transacción y endpoint de verificación. El recorrido con invitado
    confirmó un análisis real en Anvil.
@@ -64,30 +67,25 @@ incorporar historial entre identidades.
    transferencia a una cuenta temporal confirmada por Auth Admin. El envío del
    correo de confirmación espera que se restablezca el límite de Supabase.
 
-La integración mBERT usa los artefactos locales de `mBERT/`, incluido el
-checkpoint Git LFS real de 711 MB. Si no carga, la API informa `no_disponible`
-y BiLSTM continúa funcionando.
-En una instalación nueva, colocar `mBERT/` al mismo nivel que `backend/` y
-`bilstm/` desde la rama `mbert` de ScanTrue, commit
-`35b011deea3a4813d88df3ef6ec0b411cf3fe7de`, y descargar el objeto Git
-LFS de `model.safetensors`; el puntero de 134 bytes no sirve para inferencia.
+Los pesos de BETO (`datasets/mbert_produccion/modelo/best_model/model.safetensors`,
+440 MB) van con Git LFS: tras clonar, `git lfs pull`. Si no cargan, la API informa
+`no_disponible` y el BiLSTM continúa funcionando. Los modelos de octubre se conservan,
+sin uso, en `datasets/{bilstm,mbert}_produccion/archivo_octubre/`.
 
 ## Métricas de evaluación
 
 `GET /metricas` es público y funciona sin sesión, Supabase ni inferencia. Devuelve
-una copia fija de las evaluaciones de validación (170 noticias), prueba interna
-(179) y fuentes reservadas (606) del checkpoint
-`pequeno_mejorado_fasttext_cc300_s42`. Cada registro incluye su fuente, matriz
-de confusión, exactitud, precisión, recall y F1 para la clase falsa y F1 macro.
-Las filas de la matriz son etiquetas reales y las columnas son predicciones;
-ambos ejes usan el orden `falsa`, `real`. La prueba de fuentes reservadas es
-exploratoria porque se consultó repetidamente durante los experimentos. El
-catálogo versionado está en `backend/metrics/evaluaciones.json` y sus fuentes
-originales se describen en `bilstm/RESULTADOS_MEJOR_MODELO.md`.
-`GET /metricas?modelo=mbert` conserva la forma de respuesta y publica validación,
-prueba y evaluación externa del checkpoint `mBERT_BiLSTM_main_len512_seed43`,
-con sus fuentes y limitaciones. La evaluación externa es retrospectiva: F1 macro
-0,6001 y 150 noticias reales clasificadas como falsas de 307.
+las métricas por artículo del BiLSTM B6 con validación dejando una fuente fuera:
+global (1.568 artículos) y para cada fuente no vista (v1, FakeDeS, Polyglot).
+`GET /metricas?modelo=mbert` publica lo mismo para BETO. Cada registro incluye su
+fuente, matriz de confusión, exactitud, precisión, recall y F1 para la clase falsa
+y F1 macro. Las filas de la matriz son etiquetas reales y las columnas son
+predicciones; ambos ejes usan el orden `falsa`, `real`. Los catálogos
+(`backend/metrics/evaluaciones.json` y `mbert_evaluaciones.json`) se generan con
+`datos_comunes/publicar_metricas.py`; los de octubre quedan en
+`backend/metrics/archivo_octubre/`. Incluyen también la prueba congelada, evaluada una sola vez
+(toda y solo FalleDesinfo, la única fuente nueva); ver
+[docs/mejora_modelos/05_PRUEBA_CONGELADA.md](../docs/mejora_modelos/05_PRUEBA_CONGELADA.md).
 
 ## Registro verificable local
 
@@ -150,6 +148,42 @@ con `estado_blockchain`, `hash_transaccion`, `verificado` (`true`, `false` o
 confirmadas en Anvil. `GET /salud` muestra si la cadena está configurada y
 conectada.
 
+## Web pública y administración
+
+La web (`web/`, ver [su README](../web/README.md)) usa estas rutas. Todas leen y escriben con la clave secreta desde el backend; las tablas nuevas tienen RLS sin políticas y la API pública nunca devuelve `usuario_id`.
+
+| Ruta | Acceso | Uso |
+| --- | --- | --- |
+| `GET /publico/analisis` | Público | Lista con `q`, `nivel` (1–5), `comparacion`, `desde`, `hasta`, `dominio`, `verificacion`, `orden`, `limit`, `offset`. |
+| `GET /publico/analisis/{id}` | Público | Detalle: fragmentos, texto que leyó cada modelo y `verificacion_web`. |
+| `GET /publico/analisis/{id}/verificacion` | Público | Comprueba el registro en la cadena. |
+| `GET /publico/resumen` | Público | Totales para la portada. |
+| `GET /admin/yo`, `GET /admin/resumen` | Admin | Confirmar el rol; estadísticas del panel. |
+| `GET /admin/casos`, `GET/PATCH /admin/casos/{id}` | Admin | Casos (discrepancias primero) y ocultar de la web. |
+| `PUT/DELETE /admin/casos/{id}/revision` | Admin | Aprobar, corregir o descartar; quitar la revisión. |
+| `GET/POST /admin/datasets`, `GET /admin/datasets/vista-previa`, `GET/DELETE /admin/datasets/{id}`, `GET /admin/datasets/{id}/exportar` | Admin | Versiones de dataset y su CSV. |
+| `GET /admin/modelos`, `POST /admin/modelos/desplegar`, `/retirar`, `/revertir`, `/importar`, `PUT /admin/modelos/pesos`, `DELETE /admin/modelos/{tipo}/{id}` | Admin | Modelo desplegado de cada tipo, pesos e importación ([docs/DESPLIEGUE_MODELOS.md](docs/DESPLIEGUE_MODELOS.md)). |
+| `GET /admin/entrenamientos/opciones`, `GET/POST /admin/entrenamientos`, `GET /admin/entrenamientos/{id}`, `POST /admin/entrenamientos/{id}/cancelar` | Admin | Reentrenar un modelo con `comun_v1` o una versión del panel y seguir su avance ([docs/ENTRENAMIENTO_PANEL.md](docs/ENTRENAMIENTO_PANEL.md)). |
+| `GET /admin/calibraciones/opciones`, `POST /admin/calibraciones/vista-previa`, `GET/POST /admin/calibraciones`, `GET /admin/calibraciones/{version}` | Admin | Calibrar una pareja (editable) y guardar contratos calibrados nuevos ([docs/CALIBRACION_PANEL.md](docs/CALIBRACION_PANEL.md)). |
+
+- **Administrador:** sesión normal (`POST /sesiones`) de una cuenta con `app_metadata.role = "admin"`. Se crea o asciende con `python -m backend.crear_admin correo@ejemplo.com`.
+- **CORS:** `WEB_ORIGINS` en `backend/.env` (por defecto `http://127.0.0.1:5174,http://localhost:5174`).
+- **Migraciones:** `006_web_publica_admin.sql`, `007_revision_datasets.sql`, `008_estandar_datasets.sql`, y las de la verificación web `009_verificacion_web.sql` y `010_afirmaciones_verificadas.sql` (ver más abajo). Sin la 007, `POST /analisis` sigue guardando con la función anterior, pero la web y el panel no funcionan. La 008 añade las columnas del estándar a `dataset_items` y el manifiesto de cada versión; sin ella no se pueden crear ni abrir versiones de dataset.
+- **Fragmentos:** `POST /analisis` acepta `fragmentos` (lista opcional). Se guardan el fragmento original (`texto_original`), los fragmentos y el texto recortado que leyó cada modelo (`resultados_modelo.texto_modelo`). `texto` y `hash_texto` no cambian.
+- **Datasets:** `services/datasets.py` retira copias exactas y etiquetas en conflicto, agrupa por página y por evento, y reparte cada grupo entero a entrenamiento o prueba.
+- **Modelos desplegados:** un modelo por tipo (BiLSTM y BETO/mBERT), elegido desde el panel. El catálogo junta `backend/modelos/` (repositorio y archivados), los `contrato.json` que deja el entrenamiento bajo `datasets/` (aparecen solos) y los ZIP importados en `datasets/modelos/`. Desplegar, retirar o cambiar pesos carga lo necesario, hace una predicción de prueba y solo entonces sustituye al servicio. Lo desplegado se guarda en `backend/.local/modelos_desplegados.json`. Con B6 + BETO M3b y 20/80, la respuesta es idéntica a la de antes. `GET /metricas` sirve las métricas del modelo desplegado y `/salud` incluye `desplegados`. Detalle: [docs/DESPLIEGUE_MODELOS.md](docs/DESPLIEGUE_MODELOS.md).
+- **Verificación web (incremento 2):** después del resultado rápido, un trabajador dentro de la API toma una cola (`verificaciones_web`), un LLM local (Qwen3-4B-Instruct-2507, variante Q8_0, servido con `llama-server`) extrae hasta 3 afirmaciones comprobables, cada una se busca en Google Fact Check Tools (verificaciones ya publicadas, opcional) y en Tavily, se descargan hasta 4 páginas por afirmación y el LLM da un veredicto con **cita literal** que el backend comprueba contra la página descargada. Una regla fija junta los veredictos en la conclusión del caso (`respaldada`, `contradicha`, `fuera_de_contexto` o `evidencia_insuficiente`) y el LLM solo redacta el resumen. Si el LLM, internet o la cola fallan, el análisis rápido no se ve afectado.
+  - **Migraciones:** `009_verificacion_web.sql` (cola y funciones) y `010_afirmaciones_verificadas.sql` (base de afirmaciones ya verificadas, 30 días y 7 si fue insuficiente), con sus reversiones en `db/rollback/`. Se aplican después de la 008 de datasets.
+  - **Configuración** (`backend/.env.example`, sin valores): `VERIFICATION_ENABLED` (**apagada por omisión**), `LLM_BASE_URL`, `LLM_MODEL`, `LLM_TIMEOUT`, `LLM_API_KEY`, `SEARCH_PROVIDER` y `SEARCH_API_KEY` (Tavily), `FACTCHECK_API_KEY` (vacía = sin fuente previa), y los límites `VERIFICATION_MAX_QUERIES`, `VERIFICATION_MAX_PAGES` y tiempos.
+  - **Rutas:** `GET /admin/verificacion` (estado de la cola), `POST /admin/casos/{id}/verificacion/reintentar`, `POST /admin/verificacion/pausar` y `/reanudar`, filtro `verificacion` en `GET /admin/casos`, `verificacion_web` en `/publico/analisis` y la clave `llm` en `/salud`.
+  - **LLM desde el panel (issue #18, migración `016_config_llm.sql`):** la página «Verificación con IA» (`/admin/verificacion-ia`) agrega, edita, borra y activa proveedores (cualquier URL compatible con OpenAI) (la clave es obligatoria al crear, y si se cambia la URL hay que escribirla de nuevo; un interruptor desactiva el modo de razonamiento, recomendado en GLM), fija el máximo de tokens, tiempo de espera y el interruptor de la verificación, prueba la conexión y muestra los últimos cambios. Las claves se guardan cifradas (Fernet) con `LLM_CONFIG_SECRET` (comando para generarla en `backend/.env.example`) y nunca vuelven a la web. Prioridad: proveedor activo del panel, y si no hay, el `.env` (`LLM_PROVIDER`, `LLM_API_KEY`...); el interruptor del panel, si existe, manda sobre `VERIFICATION_ENABLED`. Se lee la configuración vigente en cada verificación (caché de 15 s invalidada al guardar). Rutas bajo `/admin/llm` (`/proveedores`, `/proveedores/{id}/activar`, `/proveedores/{id}/probar`, `/parametros`, `/cambios`). Tablas `config_llm_proveedores`, `config_llm_parametros` y `config_llm_cambios`, solo para `service_role`. Con `VERIFICATION_ENABLED` vacío, el primer encendido desde el panel necesita reiniciar la API una vez.
+  - **Estado:** funciona de punta a punta con datos reales, pero la regla de conclusión se equivoca con facilidad y **no debe encenderse donde el público vea resultados** hasta cerrar la evaluación de la Fase 7. Detalle y mediciones: [docs/llm/ESTADO_LLM.md](../docs/llm/ESTADO_LLM.md).
+
+- **Calibración:** `services/calibration.py` calibra una pareja con `calibrar_predicciones` (el motor de `datos_comunes/calibrar_conjunto.py`) y guarda en `datasets/calibraciones/` contratos calibrados que apuntan a los mismos pesos. El registro usa la combinación calibrada de la pareja desplegada. Detalle: [docs/CALIBRACION_PANEL.md](docs/CALIBRACION_PANEL.md).
+- **Entrenamiento:** `services/training.py` lanza `bilstm/entrenar.py reentrenar` o `mBERT/entrenar.py reentrenar` en otro proceso (uno a la vez), lee su progreso del registro y deja el modelo en `datasets/entrenamientos/`, donde el catálogo lo detecta como «Pendiente de calibrar». No toca lo desplegado. Detalle: [docs/ENTRENAMIENTO_PANEL.md](docs/ENTRENAMIENTO_PANEL.md).
+
+Pruebas: `PYTHONPATH=backend/.deps:. bilstm/.venv/bin/python -m unittest backend.tests.test_web_platform backend.tests.test_model_registry backend.tests.test_training backend.tests.test_calibration`.
+
 ## Arranque de la API
 
 Desde la raíz del repositorio, configura `backend/.env` con la URL del proyecto,
@@ -197,27 +231,28 @@ formato (con valores de ejemplo):
     "bilstm": {
       "modelo": "bilstm",
       "estado": "ok",
-      "version": "pequeno_mejorado_fasttext_cc300_s42",
+      "version": "comun_v1.1_B6_20261107",
       "clase": "falsa",
-      "probabilidad_falsa": 0.73,
+      "probabilidad_falsa": 0.62,
       "tokens_leidos": 120,
       "error": null
     },
     "mbert": {
       "modelo": "mbert",
       "estado": "ok",
-      "version": "mBERT_BiLSTM_main_len512_seed43",
+      "version": "comun_v1.1_M3b_20261111",
       "clase": "falsa",
-      "probabilidad_falsa": 0.60,
+      "probabilidad_falsa": 0.70,
       "tokens_leidos": 180,
       "error": null
     }
   },
   "resultado_unificado": {
-    "probabilidad_falsa": 0.639,
+    "probabilidad_falsa": 0.684,
     "modelos_utilizados": ["bilstm", "mbert"],
-    "pesos_aplicados": {"bilstm": 0.3, "mbert": 0.7},
-    "version_regla": "media_ponderada_v1"
+    "pesos_aplicados": {"bilstm": 0.2, "mbert": 0.8},
+    "version_regla": "media_ponderada_v1",
+    "version_combinacion": "comun_v1.1_conjunta_20261111"
   },
   "comparacion": "coinciden",
   "nota": "Las probabilidades son salidas experimentales de clasificadores; no verifican hechos.",
@@ -227,14 +262,18 @@ formato (con valores de ejemplo):
 }
 ```
 
-`probabilidad_falsa` es la salida del clasificador para la clase falsa, no una
-medida de certeza factual. Cuando dos modelos produzcan predicciones,
+`probabilidad_falsa` es la probabilidad calibrada (temperatura del contrato) de
+la clase falsa, no una medida de certeza factual. Cuando dos modelos produzcan predicciones,
 `comparacion` será `coinciden` o `discrepan`. Si uno falla, se conserva el
 resultado válido y el otro indica `fallo`. Si ninguno responde, la API devuelve
 503. El resultado unificado usa los modelos reales disponibles: con uno solo,
-su peso aplicado es 1; con ambos, mBERT pesa 0,70 y BiLSTM 0,30 por defecto.
-`ANALYSIS_MBERT_WEIGHT` cambia el peso de mBERT para análisis futuros y el de
-BiLSTM es su complemento. Cada respuesta válida guarda en Supabase el
+su peso aplicado es 1; con ambos, se combinan sus logits calibrados con BETO 0,80
+y BiLSTM 0,20: `sigmoide(0,2 · logit(p_bilstm) + 0,8 · logit(p_beto))`. Los pesos
+y temperaturas salen de la calibración conjunta
+([docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md](../docs/mejora_modelos/04_CALIBRACION_CONJUNTA.md));
+`ANALYSIS_MBERT_WEIGHT` ya no se usa. `version_regla` sigue siendo
+`media_ponderada_v1` porque la base de datos solo acepta ese valor;
+`version_combinacion` identifica la combinación aplicada. Cada respuesta válida guarda en Supabase el
 propietario, fragmento analizado, SHA-256 de ese mismo fragmento,
 referencia opcional, predicciones y resultado unificado con pesos aplicados.
 
@@ -265,13 +304,48 @@ envío y clic del correo no pudo comprobarse porque Supabase devolvió
 `over_email_send_rate_limit`.
 
 El mínimo operativo de 100 tokens se exige a cada modelo disponible con su
-propio tokenizador. mBERT recibe hasta 512 tokens, incluidos sus tokens
-especiales; si el texto excede ese límite, la API conserva solo el prefijo
-analizado y responde `texto_recortado: true`. BiLSTM lee hasta sus primeros 192
-tokens. El historial y `hash_texto` guardan ese mismo prefijo. Si falta el
-tokenizador mBERT, la degradación usa solo BiLSTM y guarda sus primeros 192
-tokens. El mínimo es una decisión operativa, no una mejora de precisión
+propio tokenizador. BETO lee hasta 256 subpalabras, incluidos sus tokens
+especiales, y BiLSTM hasta 192 palabras. La API conserva el prefijo más largo de
+los dos (cada modelo recorta dentro de él lo suyo) y responde
+`texto_recortado: true` si el texto lo excede. El historial y `hash_texto` guardan
+ese mismo prefijo. Si falta el tokenizador de BETO, la degradación usa solo BiLSTM
+y guarda sus primeras 192 palabras. El mínimo es una decisión operativa, no una mejora de precisión
 demostrada.
+
+## Estado «Comprobada» y avisos
+
+Cada análisis del historial (`GET /analisis`, `GET /analisis/{id}`) y de la web
+(`GET /publico/analisis`, `GET /publico/analisis/{id}`) trae `comprobacion`:
+`pendiente`, `comprobada_llm`, `comprobada_admin` o `no_comprobada`, con la fecha,
+la conclusión del LLM y la decisión del administrador (reglas en
+`services/comprobacion.py`; contrato en `docs/avisos/contrato_issue_20.md`).
+`verificaciones_web` y `revisiones` solo las lee `service_role`, así que el backend las
+pide con `SUPABASE_SECRET_KEY`, en una consulta por página y filtrando por los ids ya obtenidos.
+
+Los avisos (migración `017_avisos.sql`; reverso en `db/rollback/017_revertir_avisos.sql`) se
+registran cuando termina la verificación del LLM y cuando un administrador aprueba o corrige un
+caso. Las rutas `/avisos` exigen la sesión de una cuenta (los invitados reciben 403). Un fallo al
+registrar el aviso o al enviar el push solo queda en el log.
+
+Notificaciones del sistema con Web Push (VAPID). Genera el par una vez y pégalo en `backend/.env`,
+cada variable en su propia línea (si lo agregas con `>>`, revisa que el archivo termine en salto de
+línea, o la primera llave queda pegada a la línea anterior):
+
+```bash
+PYTHONPATH=backend/.deps bilstm/.venv/bin/python -c "from py_vapid import Vapid; import base64; from cryptography.hazmat.primitives import serialization as s; v=Vapid(); v.generate_keys(); print('VAPID_PRIVATE_KEY=' + base64.urlsafe_b64encode(v.private_key.private_numbers().private_value.to_bytes(32, 'big')).decode().rstrip('=')); print('VAPID_PUBLIC_KEY=' + base64.urlsafe_b64encode(v.public_key.public_bytes(s.Encoding.X962, s.PublicFormat.UncompressedPoint)).decode().rstrip('='))"
+```
+
+| Variable | Contenido |
+| --- | --- |
+| `VAPID_PUBLIC_KEY` | Clave pública; la extensión la pide en `GET /avisos/push/clave` |
+| `VAPID_PRIVATE_KEY` | Clave privada, solo en el backend |
+| `VAPID_SUBJECT` | Contacto para el servicio de push: `mailto:correo` o `https://dominio` (sin ruta; si la tiene, se usa solo el dominio) |
+
+Sin las tres no hay push: `GET /avisos/push/clave` devuelve `{"clave_publica": null}` y los avisos
+se crean igual. Solo se aceptan suscripciones `https` de `fcm.googleapis.com`,
+`jmtNN.google.com` (Chrome), `updates.push.services.mozilla.com`, `web.push.apple.com` y `*.notify.windows.com` (otras, 422);
+el envío tiene TTL de 7 días y 10 s de espera, y la suscripción se borra si el servicio responde
+404 o 410. Dependencia: `pywebpush`.
 
 ## Verificación operativa
 
@@ -296,3 +370,16 @@ contraseña de esa cuenta sin mostrarla y se detiene mientras confirmas el
 correo. Tras pulsar Enter inicia sesión, comprueba la incorporación del
 historial y elimina el análisis de prueba. La cuenta creada permanece en
 Supabase; usa una dirección y contraseña reservadas para esta verificación.
+
+## Documentación
+
+| Documento | Contenido |
+| --- | --- |
+| [docs/ESTADO_ACTUAL.md](docs/ESTADO_ACTUAL.md) | Punto en que está el backend |
+| [docs/GUIA_ARRANQUE_Y_PRUEBAS.md](docs/GUIA_ARRANQUE_Y_PRUEBAS.md) | Cómo arrancar y probar todo |
+| [docs/FLUJO_PRINCIPAL_ANALISIS.md](docs/FLUJO_PRINCIPAL_ANALISIS.md) | Recorrido de un análisis, con fragmentos del código |
+| [docs/CAMBIO_MODELOS_CALIBRADOS.md](docs/CAMBIO_MODELOS_CALIBRADOS.md) | Modelos B6 y BETO calibrados (contrato vigente) |
+| [docs/DESPLIEGUE_MODELOS.md](docs/DESPLIEGUE_MODELOS.md) | Modelos desde el panel: desplegar, retirar, pesos e importación |
+| [docs/ENTRENAMIENTO_PANEL.md](docs/ENTRENAMIENTO_PANEL.md) | Entrenamiento desde el panel: receta, datos, estados y API |
+| [docs/CALIBRACION_PANEL.md](docs/CALIBRACION_PANEL.md) | Calibración desde el panel: qué se edita, qué guarda y cómo llega a los análisis |
+| [docs/historial/](docs/historial/) | Planes y notas de cambio ya cumplidos, conservados como registro |

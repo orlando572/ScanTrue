@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { sendExtensionMessage } from '../extension-message.js';
 import { presentHistoryDetail } from '../history-presentation.js';
 import ResultGaugePanel from '../components/ResultGaugePanel.jsx';
+import ResultInsights from '../components/ResultInsights.jsx';
+import HudLoader from '../components/HudLoader.jsx';
+import ScreenHeader, { ChevronIcon } from '../components/ScreenHeader.jsx';
 
-export default function HistoryDetailScreen({ id, onBack, onBreakdown, onLoaded, onDeleted, onDeletingChange }) {
+export default function HistoryDetailScreen({ id, backLabel = 'Volver al historial', onBack, onBreakdown, onLoaded, onDeleted, onDeletingChange }) {
   const [status, setStatus] = useState('loading');
   const [item, setItem] = useState(null);
   const [confirming, setConfirming] = useState(false);
@@ -71,32 +74,48 @@ export default function HistoryDetailScreen({ id, onBack, onBreakdown, onLoaded,
 
   const shown = status === 'ready' ? presentHistoryDetail(item) : null;
 
-  return <section>
-    <div className="flex items-start gap-3">
-      <button type="button" className="breakdown-back" aria-label="Volver al historial" title="Volver al historial" onClick={onBack} disabled={deleting}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m14 5-7 7 7 7" /></svg>
-      </button>
-      <div className="min-w-0"><h1 className="text-[22px] leading-7 font-semibold tracking-[-0.03em]">Análisis anterior</h1>
-        {shown && <p className="mt-2 break-words text-[12px] leading-[18px] text-muted">{shown.date}{shown.domain ? ` · ${shown.domain}` : ''}</p>}
-      </div>
-    </div>
+  return <section className="screen-boot">
+    <ScreenHeader title="Análisis anterior" backLabel={backLabel} onBack={onBack} disabled={deleting}>
+      {shown && <>
+        <p className="hud-readout mt-2">{shown.date}</p>
+        {shown.domain && <span className="history-domain mt-1 break-words">{shown.domain}</span>}
+      </>}
+    </ScreenHeader>
 
-    {status === 'loading' && <p className="mt-6 text-sm text-muted" role="status">Cargando análisis…</p>}
-    {status === 'not_found' && <div className="mt-6"><p className="text-sm leading-5 text-muted">Este análisis ya no está disponible</p><button type="button" className="secondary-button mt-5" onClick={onBack}>Volver al historial</button></div>}
+    {status === 'loading' && <HudLoader label="Cargando análisis" code="Abriendo archivo" count={2} />}
+    {status === 'not_found' && <div className="mt-6"><p className="text-sm leading-5 text-muted">Este análisis ya no está disponible</p><button type="button" className="secondary-button mt-5" onClick={onBack}>{backLabel}</button></div>}
     {status === 'error' && <div className="mt-6" role="alert"><p className="text-sm leading-5 text-muted">No pudimos abrir este análisis.</p><button type="button" className="secondary-button mt-5" onClick={load}>Intentar de nuevo</button></div>}
 
     {shown && <>
-      <div className="selection-preview mt-5 max-h-[220px] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-5" tabIndex="0" aria-label="Texto analizado">{shown.text ?? 'Texto no disponible'}</div>
-      <ResultGaugePanel level={shown.level} percentage={shown.percentage} className="mt-5" />
-      {shown.hasBreakdown && <button type="button" className="result-detail mt-5" onClick={() => onBreakdown(item)} disabled={deleting}>
-        <span>Ver desglose por modelo</span>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7" /></svg>
-      </button>}
+      <span className="hud-code hud-code--accent mt-5 mb-1.5" aria-hidden="true">Texto archivado</span>
+      <div className="selection-preview max-h-[220px] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-5" tabIndex="0" aria-label="Texto analizado">{shown.text ?? 'Texto no disponible'}</div>
+      <div className="result-stack mt-4">
+        <ResultGaugePanel level={shown.level} percentage={shown.percentage} />
+        <ResultInsights result={item} level={shown.level} text={shown.text} url={item.url} showText={false} fullUrl />
+        {shown.hasBreakdown && <button type="button" className="result-detail" onClick={() => onBreakdown(item)} disabled={deleting}>
+          <span>Ver desglose por modelo</span>
+          <ChevronIcon />
+        </button>}
+      </div>
+
+      {shown.check && <div className="hud-panel check-block mt-4" aria-labelledby="check-title">
+        <span className="hud-code hud-code--accent" aria-hidden="true">Comprobación</span>
+        <h2 id="check-title" className="sr-only">Comprobación</h2>
+        <p className={`status-chip status-chip--${shown.check.state} mt-2`}>{shown.check.label}</p>
+        <dl className="check-list mt-3">
+          {shown.check.date && <div><dt>Fecha</dt><dd>{shown.check.date}</dd></div>}
+          {shown.check.conclusion && <div><dt>Resultado</dt><dd>{shown.check.conclusion}</dd></div>}
+          {shown.check.llmConclusion && <div><dt>Según las fuentes</dt><dd>{shown.check.llmConclusion}</dd></div>}
+        </dl>
+        {shown.check.summary && <p className="mt-3 text-[12px] leading-[18px] text-muted">{shown.check.summary}</p>}
+      </div>}
 
       {!confirming ? <button ref={deleteButton} type="button" className="secondary-button delete-button mt-7" onClick={() => setConfirming(true)}>Eliminar análisis</button>
-        : <div className="delete-confirmation mt-7" role="dialog" aria-labelledby="delete-title" onKeyDown={(event) => { if (event.key === 'Escape') cancelDelete(); }}>
-          <h2 id="delete-title" className="text-base font-semibold">¿Eliminar este análisis?</h2>
-          {deleteError && <p className="mt-3 text-sm text-false" role="alert">{deleteError}</p>}
+        : <div className="delete-confirmation hud-panel mt-7" role="dialog" aria-labelledby="delete-title" onKeyDown={(event) => { if (event.key === 'Escape') cancelDelete(); }}>
+          <div className="hazard-band" aria-hidden="true" />
+          <span className="hud-code hud-code--coral" aria-hidden="true">Orden de borrado · irreversible</span>
+          <h2 id="delete-title" className="screen-title mt-1">¿Eliminar este análisis?</h2>
+          {deleteError && <p className="hud-alert mt-3 text-sm" role="alert">{deleteError}</p>}
           <div className="mt-5 flex gap-3">
             <button ref={cancelButton} type="button" className="secondary-button" onClick={cancelDelete} disabled={deleting}>Cancelar</button>
             <button type="button" className="delete-confirm-button" onClick={confirmDelete} disabled={deleting}>{deleting ? 'Eliminando…' : 'Eliminar'}</button>

@@ -4,15 +4,18 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.schemas.analysis import AnalysisResponse, ModelResult, UnifiedResult
+from backend.schemas.comprobacion import Comprobacion
 
 
 class CreatedAnalysis(AnalysisResponse):
     id: UUID
     estado_blockchain: Literal["pendiente"] = "pendiente"
     texto_recortado: bool = False
+    # True si el resultado salió de un análisis previo del mismo texto (sin correr los modelos).
+    desde_cache: bool = False
 
 
 class HistoryBase(BaseModel):
@@ -25,6 +28,8 @@ class HistoryBase(BaseModel):
     hash_transaccion: str | None
     resultados: dict[str, ModelResult]
     resultado_unificado: UnifiedResult | None
+    # Estado «Comprobada» (issue #20); la ruta lo calcula con la clave de servicio.
+    comprobacion: Comprobacion = Field(default_factory=Comprobacion)
 
 
 class HistoryListRecord(HistoryBase):

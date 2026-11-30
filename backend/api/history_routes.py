@@ -1,5 +1,6 @@
 """Lectura y eliminación del historial propio."""
 
+import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,6 +12,29 @@ from backend.services.identity import IdentityService
 
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+
+def _comprobaciones(identity: IdentityService, repository: SupabaseRepository, ids: list[UUID]) -> dict:
+    """Estado «Comprobada» de los análisis, con la clave de servicio y una sola consulta.
+
+    Si no se puede leer, el historial se entrega igual y cada análisis queda «pendiente».
+    """
+    if not ids or not identity.settings.secret_key:
+        return {}
+    try:
+        return repository.comprobaciones(ids)
+    except Exception:
+        logger.warning("No se pudo leer el estado de comprobación del historial", exc_info=True)
+        return {}
+
+
+def _with_state(records: list, states: dict) -> list:
+    return [
+        record.model_copy(update={"comprobacion": states[str(record.id)]})
+        if str(record.id) in states else record
+        for record in records
+    ]
 
 
 @router.get("/analisis", response_model=list[HistoryListRecord])
@@ -22,7 +46,8 @@ def list_history(
     repository: SupabaseRepository = Depends(history_repository),
 ) -> list[HistoryListRecord]:
     user = identity.verify_user(token)
-    return repository.list_analysis(token, UUID(user.id), limit, offset)
+    records = repository.list_analysis(token, UUID(user.id), limit, offset)
+    return _with_state(records, _comprobaciones(identity, repository, [item.id for item in records]))
 
 
 @router.get("/analisis/{analysis_id}", response_model=HistoryRecord)
@@ -36,7 +61,7 @@ def get_history_item(
     record = repository.get_analysis(token, UUID(user.id), analysis_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Análisis no encontrado.")
-    return record
+    return _with_state([record], _comprobaciones(identity, repository, [record.id]))[0]
 
 
 @router.delete("/analisis/{analysis_id}")

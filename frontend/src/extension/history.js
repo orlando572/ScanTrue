@@ -1,6 +1,6 @@
 import { ensureSession, renewSession } from './analysis.js';
+import { apiFetch, getApiBase } from '../shared/server.js';
 
-const API_BASE = 'http://127.0.0.1:8000';
 const PAGE_SIZE = 20;
 
 function parsePage(data, offset) {
@@ -15,7 +15,7 @@ function parsePage(data, offset) {
 
 export async function listHistory(offset = 0) {
   if (!Number.isInteger(offset) || offset < 0) throw new Error('Página de historial inválida');
-  const url = `${API_BASE}/analisis?limit=${PAGE_SIZE}&offset=${offset}`;
+  const url = `${await getApiBase()}/analisis?limit=${PAGE_SIZE}&offset=${offset}`;
   const response = await historyRequest(url);
   if (!response.ok) throw new Error(response.status === 401 ? 'Tu sesión ya no está disponible.' : 'No pudimos cargar el historial.');
   const data = await response.json();
@@ -24,7 +24,7 @@ export async function listHistory(offset = 0) {
 
 export async function getHistoryDetail(id) {
   if (typeof id !== 'string' || !id) throw new Error('Análisis inválido');
-  const response = await historyRequest(`${API_BASE}/analisis/${encodeURIComponent(id)}`);
+  const response = await historyRequest(`${await getApiBase()}/analisis/${encodeURIComponent(id)}`);
   if (response.status === 404) return { found: false, item: null };
   if (!response.ok) throw new Error(response.status === 401 ? 'Tu sesión ya no está disponible.' : 'No pudimos abrir este análisis.');
   const item = await response.json();
@@ -34,7 +34,7 @@ export async function getHistoryDetail(id) {
 
 export async function deleteHistoryDetail(id) {
   if (typeof id !== 'string' || !id) throw new Error('Análisis inválido');
-  const response = await historyRequest(`${API_BASE}/analisis/${encodeURIComponent(id)}`, 'DELETE');
+  const response = await historyRequest(`${await getApiBase()}/analisis/${encodeURIComponent(id)}`, 'DELETE');
   if (!response.ok) throw new Error(response.status === 404 ? 'Este análisis ya no está disponible.' : 'No pudimos eliminar este análisis.');
   const data = await response.json().catch(() => null);
   if (data?.eliminado !== true) throw new Error('No pudimos confirmar la eliminación.');
@@ -43,7 +43,7 @@ export async function deleteHistoryDetail(id) {
 
 async function historyRequest(url, method = 'GET') {
   let session = await ensureSession();
-  const send = (token) => fetch(url, {
+  const send = (token) => apiFetch(url, {
     method,
     headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(25_000),

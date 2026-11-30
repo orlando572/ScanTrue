@@ -1,0 +1,60 @@
+{
+  "modelo": "beto",
+  "configuracion": "M3b",
+  "pliegue": "todo",
+  "semilla": 42,
+  "brazo": [
+    "usmsc"
+  ],
+  "max_length": 256,
+  "lr": 2e-05,
+  "epocas_max": 3,
+  "epocas_fijas": 3,
+  "weight_decay": 0.01,
+  "calentamiento": 0.1,
+  "pasos_calentamiento": 86,
+  "lote_efectivo": 16,
+  "microlote": 4,
+  "acumulacion": 4,
+  "gradient_checkpointing": false,
+  "bf16": true,
+  "modelo_base": {
+    "clave": "beto",
+    "hub_id": "dccuchile/bert-base-spanish-wwm-cased",
+    "revision": "c4d86612f51b4f46759c8390d1798c2febe71b93",
+    "sha256": "9902e40a3c6c15e6de812cfb64062daff9ae019968aa74e16f27a8915e3aed12",
+    "sha256_tokenizer_json": "ea7a58026720ba45a8a401d9f86bbe8337f2725d3b02d3a1011305c46cbbd9cd"
+  },
+  "etiquetas": {
+    "real": 0,
+    "falsa": 1
+  },
+  "entrada": "texto_unico",
+  "conjunto": "D:\\ScanTrue\\datasets\\comun_v1",
+  "sha256_conjunto": "c13a9721648a864177d8a1e85de6f5e7e0823430596c3dd75e5d43da0e14aff9",
+  "sha256_script": "f86344fbb2a9d39da816a7209ce158c83da276c500e636b2abf0901129c235ff",
+  "sha256_modelo_py": "974c9e95a0e451b1d6f970680f738d04fdc9cdbbb20e3928ab4365ff2d4a23c5",
+  "torch": "2.13.0+cu130",
+  "cuda": "13.0",
+  "dispositivo": "cuda",
+  "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU",
+  "filas": {
+    "entrenamiento": 4562,
+    "validacion_interna": 0,
+    "validacion": 0
+  },
+  "articulos": {
+    "entrenamiento": 3252,
+    "validacion_interna": 0,
+    "validacion": 0
+  },
+  "suma_pesos_por_clase": {
+    "real": 1557.9998579999997,
+    "falsa": 1557.9998580000001
+  },
+  "fraccion_truncada": {
+    "entrenamiento": 0.340201665935993,
+    "validacion_interna": 0.0,
+    "validacion": 0.0
+  }
+}

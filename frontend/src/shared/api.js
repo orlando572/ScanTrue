@@ -1,7 +1,7 @@
-const API_BASE = 'http://127.0.0.1:8000';
+import { apiFetch, getApiBase } from './server.js';
 
 export async function getServiceHealth() {
-  const response = await fetch(`${API_BASE}/salud`, {
+  const response = await apiFetch(`${await getApiBase()}/salud`, {
     headers: { Accept: 'application/json' },
     signal: AbortSignal.timeout(5000),
   });
