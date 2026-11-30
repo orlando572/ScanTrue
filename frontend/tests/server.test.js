@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_API_BASE, buildApiBaseDefine, getApiBase, normalizeApiBase } from '../src/shared/server.js';
+import { API_HEADERS, DEFAULT_API_BASE, apiFetch, buildApiBaseDefine, getApiBase, normalizeApiBase } from '../src/shared/server.js';
+
+test('apiFetch añade la cabecera de ngrok y respeta las del llamador', async () => {
+  const original = globalThis.fetch;
+  let received;
+  globalThis.fetch = async (url, options) => { received = { url, options }; return {}; };
+  try {
+    await apiFetch('https://x/salud', { method: 'POST', headers: { Accept: 'application/json' } });
+  } finally { globalThis.fetch = original; }
+  assert.equal(received.options.method, 'POST');
+  assert.deepEqual(received.options.headers, { ...API_HEADERS, Accept: 'application/json' });
+});
 
 test('normalizeApiBase acepta https y http local, y quita la barra final', () => {
   assert.equal(normalizeApiBase(' https://abc.trycloudflare.com/api/ '), 'https://abc.trycloudflare.com/api');

@@ -1,7 +1,7 @@
-import { getApiBase } from './server.js';
+import { apiFetch, getApiBase } from './server.js';
 
 export async function getServiceHealth() {
-  const response = await fetch(`${await getApiBase()}/salud`, {
+  const response = await apiFetch(`${await getApiBase()}/salud`, {
     headers: { Accept: 'application/json' },
     signal: AbortSignal.timeout(5000),
   });

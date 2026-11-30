@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getPublishedMetrics } from '../src/extension/metrics.js';
+import { API_HEADERS } from '../src/shared/server.js';
 import { presentMetrics } from '../src/popup/metrics-presentation.js';
 
 function response(status, data) {
@@ -12,7 +13,7 @@ test('P09 consulta las métricas públicas sin sesión y conserva los datos reci
   const payload = { modelo: 'bilstm', version: 'v1', evaluaciones: [{ conjunto: 'Prueba', exactitud: 0.86 }] };
   globalThis.fetch = async (url, options) => {
     assert.equal(url, 'http://127.0.0.1:8000/metricas');
-    assert.deepEqual(options.headers, { Accept: 'application/json' });
+    assert.deepEqual(options.headers, { ...API_HEADERS, Accept: 'application/json' });
     return response(200, payload);
   };
   try { assert.deepEqual(await getPublishedMetrics(), payload); }
@@ -24,7 +25,7 @@ test('P09 consulta las pruebas de BETO (clave mbert) por separado', async () => 
   const payload = { modelo: 'mbert', evaluaciones: [{ conjunto: 'prueba_bilstm_filtrada', exactitud: 0.94, f1_macro: 0.93 }] };
   globalThis.fetch = async (url, options) => {
     assert.equal(url, 'http://127.0.0.1:8000/metricas?modelo=mbert');
-    assert.deepEqual(options.headers, { Accept: 'application/json' });
+    assert.deepEqual(options.headers, { ...API_HEADERS, Accept: 'application/json' });
     return response(200, payload);
   };
   try {

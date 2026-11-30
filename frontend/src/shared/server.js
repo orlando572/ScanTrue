@@ -33,3 +33,12 @@ export const API_BASE = normalizeApiBase(BUILD_API_BASE) ?? DEFAULT_API_BASE;
 export async function getApiBase() {
   return API_BASE;
 }
+
+// ngrok muestra una página de aviso a las peticiones de un navegador salvo que lleven esta cabecera
+// (vale cualquier valor). Es inocua contra la API local o un túnel de Cloudflare.
+export const API_HEADERS = { 'ngrok-skip-browser-warning': '1' };
+
+// `fetch` hacia la API de ScanTrue con las cabeceras comunes; las de `options.headers` mandan.
+export function apiFetch(url, options = {}) {
+  return fetch(url, { ...options, headers: { ...API_HEADERS, ...options.headers } });
+}
