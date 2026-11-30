@@ -10,10 +10,18 @@ const publico = process.env.SCANTRUE_PUBLICO === '1';
 
 // La web reutiliza la lógica de presentación de la extensión (../frontend/src):
 // niveles del resultado, desglose por modelo, fechas y estado de los servicios.
+// Ruta base del sitio: '/' en desarrollo y en la demo; '/ScanTrue/' en GitHub Pages (WEB_BASE).
+const base = (process.env.WEB_BASE || '/').replace(/\/*$/, '/');
+
 export default defineConfig({
+  base,
   plugins: [react(), tailwindcss()],
   server: {
     fs: { allow: ['..'] },
+    // Sin el CORS propio de Vite: respondería él al preflight OPTIONS de `/api` (sin
+    // Access-Control-Allow-Origin) antes del proxy. Así la decisión llega a FastAPI (WEB_ORIGINS),
+    // necesaria cuando la web en GitHub Pages llama a la API de ngrok desde otro origen.
+    cors: false,
     // Los túneles (Cloudflare, ngrok) entran con un Host `*.trycloudflare.com` / `*.ngrok-*.app|dev`
     // que Vite rechazaría.
     allowedHosts: ['.trycloudflare.com', '.ngrok-free.app', '.ngrok-free.dev', '.ngrok.app'],
