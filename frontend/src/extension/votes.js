@@ -1,5 +1,5 @@
 import { ensureSession, renewSession } from './analysis.js';
-import { getApiBase } from '../shared/server.js';
+import { apiFetch, getApiBase } from '../shared/server.js';
 
 
 // «¿Estás de acuerdo?»: el voto va con la sesión de la extensión (invitado o cuenta). Si el token
@@ -8,7 +8,7 @@ async function voteRequest(id, method, body) {
   if (typeof id !== 'string' || !id) throw new Error('Análisis inválido');
   let session = await ensureSession();
   const apiBase = await getApiBase();
-  const send = (token) => fetch(`${apiBase}/analisis/${encodeURIComponent(id)}/voto`, {
+  const send = (token) => apiFetch(`${apiBase}/analisis/${encodeURIComponent(id)}/voto`, {
     method,
     headers: {
       Accept: 'application/json',

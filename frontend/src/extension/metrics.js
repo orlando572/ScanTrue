@@ -1,10 +1,10 @@
-import { getApiBase } from '../shared/server.js';
+import { apiFetch, getApiBase } from '../shared/server.js';
 
 export async function getPublishedMetrics(model = 'bilstm') {
   const apiBase = await getApiBase();
   if (model !== 'bilstm' && model !== 'mbert') throw new Error('Modelo no reconocido');
   const url = model === 'bilstm' ? `${apiBase}/metricas` : `${apiBase}/metricas?modelo=mbert`;
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     headers: { Accept: 'application/json' },
     signal: AbortSignal.timeout(10_000),
   });
