@@ -4,9 +4,13 @@
 #   ./levantar.sh                  arranca todo y espera; Ctrl+C lo para todo
 #   ./levantar.sh --sin-blockchain sin Anvil (la API queda "degradado", pero funciona)
 #   ./levantar.sh --sin-web        solo Anvil y la API (para usar la extensión)
-#   ./levantar.sh --publico        además expone la web en internet con un túnel de Cloudflare
-#                                  (cloudflared, sin cuenta): imprime una URL https://….trycloudflare.com
-#                                  y recompila la extensión (frontend/dist) apuntando a «<url>/api».
+#   ./levantar.sh --publico        además expone la web en internet. Sin NGROK_DOMAIN usa un túnel
+#                                  rápido de Cloudflare (cloudflared, sin cuenta): URL https://….trycloudflare.com
+#                                  distinta en cada arranque. Con NGROK_DOMAIN (variable de entorno o línea
+#                                  en backend/.env, p. ej. algo.ngrok-free.app) usa ngrok con ese dominio
+#                                  estático gratuito: URL fija (requiere ngrok y su authtoken). En ambos
+#                                  casos recompila la extensión (frontend/dist) apuntando a «<url>/api»
+#                                  y regenera web/public/scantrue-extension.zip; al parar se restauran.
 #                                  Incompatible con --sin-web
 #
 # Comprueba lo necesario antes de arrancar, reutiliza un servicio que ya esté
@@ -34,7 +38,7 @@ for arg in "$@"; do
     --sin-blockchain) CON_BLOCKCHAIN=0 ;;
     --sin-web) CON_WEB=0 ;;
     --publico) PUBLICO=1 ;;
-    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Opción desconocida: $arg (usa --help)" >&2; exit 2 ;;
   esac
 done
@@ -72,9 +76,21 @@ if ((CON_BLOCKCHAIN)); then
     fallo "Falta backend/.local/contract.json: despliega el contrato (README) o usa --sin-blockchain."
   fi
 fi
+NGROK_DOMAIN="${NGROK_DOMAIN:-}"
 if ((PUBLICO)); then
-  command -v cloudflared >/dev/null 2>&1 \
-    || fallo "Falta cloudflared (necesario para --publico): https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/ (o ejecuta sin --publico)."
+  # Dominio estático de ngrok: variable de entorno o línea NGROK_DOMAIN=… de backend/.env
+  # (se lee solo esa línea; el archivo no se «source»a).
+  if [[ -z "$NGROK_DOMAIN" ]]; then
+    NGROK_DOMAIN=$(grep -m1 -E '^[[:space:]]*NGROK_DOMAIN=' backend/.env | cut -d= -f2- | tr -d '"'"'"' \r' || true)
+  fi
+  NGROK_DOMAIN="${NGROK_DOMAIN#http://}"; NGROK_DOMAIN="${NGROK_DOMAIN#https://}"; NGROK_DOMAIN="${NGROK_DOMAIN%%/*}"
+  if [[ -n "$NGROK_DOMAIN" ]]; then
+    command -v ngrok >/dev/null 2>&1 \
+      || fallo "Falta ngrok (v3) para usar NGROK_DOMAIN: https://ngrok.com/download (o quita NGROK_DOMAIN para usar Cloudflare)."
+  else
+    command -v cloudflared >/dev/null 2>&1 \
+      || fallo "Falta cloudflared (necesario para --publico): https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/ (o ejecuta sin --publico)."
+  fi
 fi
 if ((CON_WEB)) && [[ ! -d web/node_modules ]]; then
   amarillo "Instalando dependencias de la web…"
@@ -84,12 +100,20 @@ mkdir -p "$LOGS"
 
 # ── Parada ordenada ─────────────────────────────────────────────────
 PIDS=()
+EXTENSION_MODIFICADA=0
 parar() {
   trap - INT TERM EXIT
   if ((${#PIDS[@]})); then
     echo; amarillo "Parando ScanTrue…"
     kill -TERM "${PIDS[@]}" 2>/dev/null || true  # Anvil guarda su estado al recibir TERM
     wait "${PIDS[@]}" 2>/dev/null || true
+  fi
+  if ((EXTENSION_MODIFICADA)); then
+    # Deja el repo limpio y la extensión local apuntando otra vez a la API local.
+    git checkout -- web/public/scantrue-extension.zip 2>/dev/null || true
+    npm --prefix frontend run build >>"$LOGS/extension.log" 2>&1 \
+      && amarillo "Extensión restaurada a la API local (recárgala en chrome://extensions)." \
+      || amarillo "⚠ No se pudo recompilar la extensión local. Mira $LOGS/extension.log"
   fi
 }
 trap parar INT TERM EXIT
@@ -138,27 +162,56 @@ if ((CON_WEB)); then
   fi
 fi
 
-# ── Túnel público (Cloudflare quick tunnel) ─────────────────────────
+# ── Túnel público ───────────────────────────────────────────────────
 URL_PUBLICA=""
 if ((PUBLICO)); then
   : >"$LOGS/tunel.log"
-  cloudflared tunnel --no-autoupdate --url "$WEB_URL" >"$LOGS/tunel.log" 2>&1 &
-  PID_TUNEL=$!
-  PIDS+=("$PID_TUNEL")
-  for ((i = 0; i < 45; i++)); do
-    URL_PUBLICA=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$LOGS/tunel.log" | grep -v '^https://api\.' | head -1 || true)
-    [[ -n "$URL_PUBLICA" ]] && break
-    kill -0 "$PID_TUNEL" 2>/dev/null || fallo "cloudflared se detuvo. Mira $LOGS/tunel.log"
-    sleep 1
-  done
-  [[ -n "$URL_PUBLICA" ]] || fallo "cloudflared no dio una URL pública en 45s. Mira $LOGS/tunel.log"
+  if [[ -n "$NGROK_DOMAIN" ]]; then
+    # Dominio estático de ngrok: la URL es fija y se conoce de antemano.
+    ngrok http 5174 --url="https://$NGROK_DOMAIN" --log=stdout >"$LOGS/tunel.log" 2>&1 &
+    PID_TUNEL=$!
+    PIDS+=("$PID_TUNEL")
+    LISTO=0
+    for ((i = 0; i < 45; i++)); do
+      if curl -fsS http://127.0.0.1:4040/api/tunnels 2>/dev/null | grep -q "$NGROK_DOMAIN"; then LISTO=1; break; fi
+      if ! kill -0 "$PID_TUNEL" 2>/dev/null; then
+        if grep -qiE 'ERR_NGROK_(105|107|108|4018)|authtoken|authentication' "$LOGS/tunel.log"; then
+          fallo "ngrok no tiene authtoken válido. Ejecuta tú: ngrok config add-authtoken <tu-token> (token en https://dashboard.ngrok.com/get-started/your-authtoken). Mira $LOGS/tunel.log"
+        fi
+        fallo "ngrok se detuvo (¿dominio $NGROK_DOMAIN no reclamado en tu cuenta, o ya en uso?). Mira $LOGS/tunel.log"
+      fi
+      sleep 1
+    done
+    ((LISTO)) || fallo "ngrok no abrió el túnel de $NGROK_DOMAIN en 45s. Mira $LOGS/tunel.log"
+    # El dominio debe responder de verdad (el aviso de ngrok devuelve 200 con HTML).
+    esperar "Dominio $NGROK_DOMAIN" 20 curl -fsS -H 'ngrok-skip-browser-warning: 1' "https://$NGROK_DOMAIN/"
+    URL_PUBLICA="https://$NGROK_DOMAIN"
+  else
+    cloudflared tunnel --no-autoupdate --url "$WEB_URL" >"$LOGS/tunel.log" 2>&1 &
+    PID_TUNEL=$!
+    PIDS+=("$PID_TUNEL")
+    for ((i = 0; i < 45; i++)); do
+      URL_PUBLICA=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$LOGS/tunel.log" | grep -v '^https://api\.' | head -1 || true)
+      [[ -n "$URL_PUBLICA" ]] && break
+      kill -0 "$PID_TUNEL" 2>/dev/null || fallo "cloudflared se detuvo. Mira $LOGS/tunel.log"
+      sleep 1
+    done
+    [[ -n "$URL_PUBLICA" ]] || fallo "cloudflared no dio una URL pública en 45s. Mira $LOGS/tunel.log"
+  fi
   verde "✓ Túnel listo"
 
-  # La dirección de la API se fija al compilar la extensión: se recompila con la URL de este túnel.
+  # La dirección de la API se fija al compilar la extensión: se recompila con la URL del túnel y
+  # se regenera el .zip de descarga de la web (archivo versionado: parar() lo restaura).
+  EXTENSION_MODIFICADA=1
   [[ -d frontend/node_modules ]] || npm --prefix frontend ci >"$LOGS/extension.log" 2>&1
   if SCANTRUE_API_BASE="$URL_PUBLICA/api" npm --prefix frontend run build >>"$LOGS/extension.log" 2>&1; then
     verde "✓ Extensión compilada para la demo"
     EXTENSION_LISTA=1
+    if npm --prefix web run extension >>"$LOGS/extension.log" 2>&1; then
+      verde "✓ .zip de la extensión regenerado (web/public/scantrue-extension.zip)"
+    else
+      amarillo "⚠ No se pudo regenerar el .zip. Mira $LOGS/extension.log"
+    fi
   else
     amarillo "⚠ No se pudo compilar la extensión. Mira $LOGS/extension.log"
   fi
@@ -175,13 +228,18 @@ echo "  API:            $API_URL   (docs: $API_URL/docs)"
 ((CON_WEB)) && echo "  Administración: $WEB_URL/admin"
 if [[ -n "$URL_PUBLICA" ]]; then
   echo
-  verde "Demo pública (la URL cambia en cada arranque y solo vale mientras esta PC siga encendida)"
+  if [[ -n "$NGROK_DOMAIN" ]]; then
+    verde "Demo pública (URL fija de ngrok; solo responde mientras esta PC siga encendida)"
+    echo "  Aviso:          ngrok muestra una página de aviso la primera vez que se abre la web: pulsar «Visit Site»"
+  else
+    verde "Demo pública (la URL cambia en cada arranque y solo vale mientras esta PC siga encendida)"
+  fi
   echo "  Web:            $URL_PUBLICA"
   echo "  Administración: $URL_PUBLICA/admin   (expuesta a internet: usa una contraseña fuerte)"
   if ((EXTENSION_LISTA)); then
     echo "  Extensión:      frontend/dist ya apunta a $URL_PUBLICA/api"
-    echo "                  recárgala en chrome://extensions (↻). Para volver a la API local:"
-    echo "                  npm --prefix frontend run build"
+    echo "                  recárgala en chrome://extensions (↻); la web ofrece ese build en su .zip."
+    echo "                  Al parar (Ctrl+C) se restaura el .zip y se recompila para la API local."
   fi
   echo
 fi
