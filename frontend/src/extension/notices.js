@@ -1,5 +1,5 @@
 import { ensureSession, renewSession } from './analysis.js';
-import { getApiBase } from '../shared/server.js';
+import { apiFetch, getApiBase } from '../shared/server.js';
 
 const PAGE_SIZE = 20;
 
@@ -20,7 +20,7 @@ function checkId(id) {
 async function noticeRequest(path, { method = 'GET', body } = {}) {
   let session = await ensureSession();
   const apiBase = await getApiBase();
-  const send = (token) => fetch(`${apiBase}${path}`, {
+  const send = (token) => apiFetch(`${apiBase}${path}`, {
     method,
     headers: {
       Accept: 'application/json',
