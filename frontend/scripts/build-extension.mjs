@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { buildApiBaseDefine } from '../src/shared/server.js';
 
 await build({
   entryPoints: {
@@ -13,4 +14,5 @@ await build({
   target: 'chrome120',
   minify: true,
   logLevel: 'info',
+  define: { __SCANTRUE_API_BASE__: buildApiBaseDefine() },
 });
