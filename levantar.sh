@@ -6,7 +6,8 @@
 #   ./levantar.sh --sin-web        solo Anvil y la API (para usar la extensión)
 #   ./levantar.sh --publico        además expone la web en internet con un túnel de Cloudflare
 #                                  (cloudflared, sin cuenta): imprime una URL https://….trycloudflare.com
-#                                  y la dirección «<url>/api» para la extensión. Incompatible con --sin-web
+#                                  y recompila la extensión (frontend/dist) apuntando a «<url>/api».
+#                                  Incompatible con --sin-web
 #
 # Comprueba lo necesario antes de arrancar, reutiliza un servicio que ya esté
 # escuchando en su puerto y deja los registros en backend/.local/logs/.
@@ -27,6 +28,7 @@ WEB_URL="http://127.0.0.1:5174"
 CON_BLOCKCHAIN=1
 CON_WEB=1
 PUBLICO=0
+EXTENSION_LISTA=0
 for arg in "$@"; do
   case "$arg" in
     --sin-blockchain) CON_BLOCKCHAIN=0 ;;
@@ -151,6 +153,15 @@ if ((PUBLICO)); then
   done
   [[ -n "$URL_PUBLICA" ]] || fallo "cloudflared no dio una URL pública en 45s. Mira $LOGS/tunel.log"
   verde "✓ Túnel listo"
+
+  # La dirección de la API se fija al compilar la extensión: se recompila con la URL de este túnel.
+  [[ -d frontend/node_modules ]] || npm --prefix frontend ci >"$LOGS/extension.log" 2>&1
+  if SCANTRUE_API_BASE="$URL_PUBLICA/api" npm --prefix frontend run build >>"$LOGS/extension.log" 2>&1; then
+    verde "✓ Extensión compilada para la demo"
+    EXTENSION_LISTA=1
+  else
+    amarillo "⚠ No se pudo compilar la extensión. Mira $LOGS/extension.log"
+  fi
 fi
 
 # ── Resumen ─────────────────────────────────────────────────────────
@@ -167,7 +178,11 @@ if [[ -n "$URL_PUBLICA" ]]; then
   verde "Demo pública (la URL cambia en cada arranque y solo vale mientras esta PC siga encendida)"
   echo "  Web:            $URL_PUBLICA"
   echo "  Administración: $URL_PUBLICA/admin   (expuesta a internet: usa una contraseña fuerte)"
-  echo "  Extensión:      $URL_PUBLICA/api   (pégala en Cuenta > Servidor)"
+  if ((EXTENSION_LISTA)); then
+    echo "  Extensión:      frontend/dist ya apunta a $URL_PUBLICA/api"
+    echo "                  recárgala en chrome://extensions (↻). Para volver a la API local:"
+    echo "                  npm --prefix frontend run build"
+  fi
   echo
 fi
 echo "  Registros:      $LOGS/"

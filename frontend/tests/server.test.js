@@ -1,22 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_API_BASE, getApiBase, normalizeApiBase, resetApiBase, setApiBase } from '../src/shared/server.js';
-
-function storageArea(initial = {}) {
-  const values = { ...initial };
-  return {
-    values,
-    async get(key) { return { [key]: values[key] }; },
-    async set(items) { Object.assign(values, items); },
-    async remove(key) { delete values[key]; },
-  };
-}
-
-async function withChrome(local, body) {
-  const original = globalThis.chrome;
-  globalThis.chrome = { storage: { local } };
-  try { return await body(); } finally { globalThis.chrome = original; }
-}
+import { DEFAULT_API_BASE, buildApiBaseDefine, getApiBase, normalizeApiBase } from '../src/shared/server.js';
 
 test('normalizeApiBase acepta https y http local, y quita la barra final', () => {
   assert.equal(normalizeApiBase(' https://abc.trycloudflare.com/api/ '), 'https://abc.trycloudflare.com/api');
@@ -30,20 +14,12 @@ test('normalizeApiBase rechaza direcciones no válidas o inseguras', () => {
   }
 });
 
-test('getApiBase usa la API local sin ajuste, sin chrome o con un valor corrupto', async () => {
+test('sin compilar con SCANTRUE_API_BASE se usa la API local', async () => {
   assert.equal(await getApiBase(), DEFAULT_API_BASE);
-  await withChrome(storageArea(), async () => assert.equal(await getApiBase(), DEFAULT_API_BASE));
-  await withChrome(storageArea({ apiBase: 'http://malo.com' }), async () => assert.equal(await getApiBase(), DEFAULT_API_BASE));
 });
 
-test('setApiBase guarda, getApiBase lo lee y resetApiBase restablece', async () => {
-  const local = storageArea();
-  await withChrome(local, async () => {
-    assert.equal(await setApiBase('https://abc.trycloudflare.com/api/'), 'https://abc.trycloudflare.com/api');
-    assert.equal(await getApiBase(), 'https://abc.trycloudflare.com/api');
-    await assert.rejects(() => setApiBase('http://ejemplo.com'));
-    assert.equal(await resetApiBase(), DEFAULT_API_BASE);
-    assert.equal(local.values.apiBase, undefined);
-    assert.equal(await getApiBase(), DEFAULT_API_BASE);
-  });
+test('buildApiBaseDefine normaliza la variable y falla si no es válida', () => {
+  assert.equal(buildApiBaseDefine({}), '""');
+  assert.equal(buildApiBaseDefine({ SCANTRUE_API_BASE: 'https://abc.trycloudflare.com/api/' }), '"https://abc.trycloudflare.com/api"');
+  assert.throws(() => buildApiBaseDefine({ SCANTRUE_API_BASE: 'http://ejemplo.com' }));
 });
