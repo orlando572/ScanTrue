@@ -79,9 +79,27 @@ Con las dependencias ya instaladas (pasos 1 y 2 de abajo), un solo comando levan
 ./levantar.sh                   # Ctrl+C lo para todo
 ./levantar.sh --sin-blockchain  # sin Anvil
 ./levantar.sh --sin-web         # solo Anvil y la API (para la extensión)
+./levantar.sh --publico         # además, expone la web con un túnel de Cloudflare (ver abajo)
 ```
 
 Antes de arrancar, el script comprueba el entorno, `backend/.env`, los pesos de mBERT y el contrato desplegado. Arranca Anvil con su estado guardado, espera a que cada servicio responda y reutiliza el que ya esté escuchando en su puerto. Los registros quedan en `backend/.local/logs/`. Web: `http://127.0.0.1:5174`. Administración: `http://127.0.0.1:5174/admin`.
+
+### Demo pública con Cloudflare Tunnel
+
+Para enseñar ScanTrue desde esta PC a otras personas, sin cuenta ni configurar el router:
+
+```bash
+./levantar.sh --publico
+```
+
+Necesita `cloudflared` instalado. El script levanta todo como siempre, abre un túnel rápido de Cloudflare hacia la web (la API sale por la misma URL, bajo `/api`) e imprime:
+
+- **Web:** `https://xxxx.trycloudflare.com`. Es la dirección que se comparte.
+- **Extensión:** `https://xxxx.trycloudflare.com/api`. En el panel de la extensión, `Cuenta > Servidor`, pégala y pulsa «Guardar servidor». «Restablecer» vuelve a la API local.
+
+La URL cambia cada vez que se arranca y solo funciona mientras esta PC esté encendida y el script siga corriendo (Ctrl+C cierra también el túnel). No se puede combinar con `--sin-web`. El registro del túnel queda en `backend/.local/logs/tunel.log`.
+
+> **Aviso:** el panel `/admin` también queda expuesto a internet. Usa una contraseña fuerte en la cuenta de administración.
 
 ### Paso a paso
 
