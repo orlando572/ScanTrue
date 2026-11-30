@@ -6,10 +6,11 @@
 FROM ghcr.io/foundry-rs/foundry:stable AS contrato
 USER root
 WORKDIR /contrato
-RUN wget -q -O /usr/local/bin/solc-static-linux \
-      https://github.com/argotorg/solidity/releases/download/v0.8.30/solc-static-linux \
- && echo 'f3e987dc6ecebd4bd350c48edcbc320b46cf9e3109bd3fc3d88f1acaf4c428f7  /usr/local/bin/solc-static-linux' | sha256sum -c - \
- && chmod +x /usr/local/bin/solc-static-linux
+# ADD verifica el hash por su cuenta: la imagen de Foundry no trae wget ni curl.
+ADD --checksum=sha256:f3e987dc6ecebd4bd350c48edcbc320b46cf9e3109bd3fc3d88f1acaf4c428f7 \
+    https://github.com/argotorg/solidity/releases/download/v0.8.30/solc-static-linux \
+    /usr/local/bin/solc-static-linux
+RUN chmod +x /usr/local/bin/solc-static-linux
 COPY backend/blockchain/foundry.toml ./foundry.toml
 COPY backend/blockchain/contracts ./contracts
 RUN forge build --root /contrato --use /usr/local/bin/solc-static-linux --offline
