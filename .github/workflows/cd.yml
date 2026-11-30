@@ -32,6 +32,10 @@ jobs:
 
       - name: Construir la extensión
         working-directory: frontend
+        env:
+          # Con la variable de repositorio PAGES_API_BASE (la API de ngrok) el artefacto sirve para la
+          # demo pública; sin ella apunta a la API local (http://127.0.0.1:8000).
+          SCANTRUE_API_BASE: ${{ vars.PAGES_API_BASE }}
         run: |
           npm ci
           npm test
