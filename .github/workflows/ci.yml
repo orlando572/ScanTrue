@@ -1,0 +1,88 @@
+name: CI
+
+# Pruebas de Python y Node en cada PR y en cada push a develop o main.
+# No descarga pesos de mBERT (Git LFS), modelos de Hugging Face ni usa GPU.
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python (backend, datos_comunes, bilstm, mBERT)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Valores vacíos: las pruebas usan dobles y nunca llegan a Supabase ni a un LLM.
+      SUPABASE_URL: ""
+      SUPABASE_PUBLISHABLE_KEY: ""
+      SUPABASE_SECRET_KEY: ""
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      CUDA_VISIBLE_DEVICES: ""
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.lock
+            bilstm/requirements.txt
+            mBERT/requirements.txt
+
+      - name: Instalar dependencias (torch solo CPU)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r backend/requirements.lock
+          pip install pandas==3.0.6 scikit-learn==1.9.1 pytest
+
+      - name: Pruebas del backend
+        run: python -m pytest backend/tests -q
+
+      - name: Pruebas de datos_comunes
+        run: python -m pytest datos_comunes/tests -q
+
+      - name: Pruebas de BiLSTM
+        run: python -m pytest bilstm/tests -q
+
+      - name: Pruebas de mBERT (BERT diminuto sintético, CPU)
+        run: python -m pytest mBERT/tests -q
+
+  node:
+    name: Node (${{ matrix.paquete }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        paquete: [frontend, web]
+    defaults:
+      run:
+        working-directory: ${{ matrix.paquete }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ matrix.paquete }}/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
