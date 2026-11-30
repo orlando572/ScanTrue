@@ -1,0 +1,43 @@
+# Contexto de build compartido por backend/Dockerfile y web/Dockerfile (se construye desde la raíz).
+# Nada de esto entra en las imágenes: ni secretos ni estado local ni datos pesados.
+.git
+.gitattributes
+.gitignore
+.claude
+.agents
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Entornos y dependencias locales (la imagen instala las suyas)
+**/.venv
+**/node_modules
+**/__pycache__
+**/*.pyc
+backend/.deps
+backend/.tools
+backend/.local
+backend/blockchain/out
+backend/blockchain/cache
+
+# Salidas de build
+**/dist
+**/.vite
+
+# Modelos y datos: se montan como volumen (./datasets), no se copian
+datasets
+
+# Documentación, respaldos, pruebas y archivos locales
+respaldo
+docs
+**/docs
+**/tests
+frontend/referencias
+**/*.md
+**/*.ipynb
+**/.ipynb_checkpoints
+levantar.sh
+docker-compose.yml
