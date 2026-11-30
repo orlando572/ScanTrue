@@ -49,3 +49,14 @@ export function analysisErrorMessage(error) {
   if (error?.status >= 500) return 'No pudimos confirmar el resultado. Si no aparece, revísalo en Resultados antes de intentarlo de nuevo.';
   return error?.message || 'No pudimos analizar el texto. Inténtalo de nuevo.';
 }
+
+// Verificación en fuentes de un análisis recién hecho: se vuelve a consultar cada pocos segundos mientras
+// esté pendiente o en proceso (`working`). Si aún no hay registro (`none`) se espera poco: la cola lo crea
+// enseguida, y si no aparece es que la verificación está apagada.
+export const VERIFICATION_POLL_MS = 4000;
+const POLL_LIMITS = { none: 15, working: 90 };
+
+export function shouldPollVerification(verification, attempts) {
+  const limit = POLL_LIMITS[verification?.state];
+  return limit !== undefined && attempts < limit;
+}

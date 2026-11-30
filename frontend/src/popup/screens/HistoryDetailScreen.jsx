@@ -76,7 +76,10 @@ export default function HistoryDetailScreen({ id, backLabel = 'Volver al histori
 
   return <section className="screen-boot">
     <ScreenHeader title="Análisis anterior" backLabel={backLabel} onBack={onBack} disabled={deleting}>
-      {shown && <p className="hud-readout mt-2 break-words">{shown.date}{shown.domain && <> · <span className="history-domain history-domain--inline">{shown.domain}</span></>}</p>}
+      {shown && <>
+        <p className="hud-readout mt-2">{shown.date}</p>
+        {shown.domain && <span className="history-domain mt-1 break-words">{shown.domain}</span>}
+      </>}
     </ScreenHeader>
 
     {status === 'loading' && <HudLoader label="Cargando análisis" code="Abriendo archivo" count={2} />}
@@ -100,10 +103,9 @@ export default function HistoryDetailScreen({ id, backLabel = 'Volver al histori
         <h2 id="check-title" className="sr-only">Comprobación</h2>
         <p className={`status-chip status-chip--${shown.check.state} mt-2`}>{shown.check.label}</p>
         <dl className="check-list mt-3">
-          <div><dt>Comprobó</dt><dd>{shown.check.author}</dd></div>
           {shown.check.date && <div><dt>Fecha</dt><dd>{shown.check.date}</dd></div>}
-          {shown.check.conclusion && <div><dt>Conclusión</dt><dd>{shown.check.conclusion}</dd></div>}
-          {shown.check.llmConclusion && <div><dt>Según el LLM</dt><dd>{shown.check.llmConclusion}</dd></div>}
+          {shown.check.conclusion && <div><dt>Resultado</dt><dd>{shown.check.conclusion}</dd></div>}
+          {shown.check.llmConclusion && <div><dt>Según las fuentes</dt><dd>{shown.check.llmConclusion}</dd></div>}
         </dl>
         {shown.check.summary && <p className="mt-3 text-[12px] leading-[18px] text-muted">{shown.check.summary}</p>}
       </div>}

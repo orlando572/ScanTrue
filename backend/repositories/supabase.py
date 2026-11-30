@@ -827,7 +827,8 @@ class SupabaseRepository:
             "url": url,
             "fragmentos": fragments,
             "fragmentos_total": total,
-            "palabras": len(WORD.findall(text or "")),
+            # Siempre las palabras enviadas (texto original); `texto` ya viene limpio o recortado.
+            "palabras": len(WORD.findall(original or text or "")),
             "texto_recortado": bool(row.get("texto_recortado")),
             "probabilidad_falsa": unified.probabilidad_falsa if unified else None,
             "comparacion": row["comparacion"],

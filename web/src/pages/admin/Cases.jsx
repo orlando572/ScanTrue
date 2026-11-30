@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Fragments, Source, Spectrum, StatusTags, Verdict } from '../../components/Analysis.jsx';
+import { Source, Spectrum, StatusTags, Verdict } from '../../components/Analysis.jsx';
 import Filters from '../../components/Filters.jsx';
+import ReadText from '../../components/ReadText.jsx';
 import { Empty, ErrorState, Loader } from '../../components/ui.jsx';
 import { adminApi, query } from '../../lib/api.js';
 import { activeCount, emptyFilters, readFilters, toApiQuery, writeFilters } from '../../lib/filters.js';
@@ -25,15 +26,17 @@ function ReviewTag({ review }) {
 function VerificationTag({ view }) {
   if (view.verification.state === 'none') return null;
   const tag = { done: 'tag--acid', failed: 'tag--fail', working: '' }[view.verification.state];
-  return <span className={`tag ${tag}`}>Verif.: {view.verification.label}</span>;
+  const short = { failed: 'Falló', working: 'En curso' }[view.verification.state]
+    ?? (view.verification.key === 'no_comprobada' ? 'No comprobada' : view.verification.label);
+  return <span className={`tag ${tag}`} title={`Verificación en fuentes: ${view.verification.label}`}>Fuentes: {short}</span>;
 }
 
 // «¿Estás de acuerdo?»: cuánta gente no está de acuerdo con el resultado del modelo.
 function VotesTag({ votes }) {
   if (!votes) return null;
   return (
-    <span className={`tag ${votes.disputed ? 'tag--warn' : ''}`} title={`${votes.inFavor} de acuerdo · ${votes.against} en contra`}>
-      {votes.label}
+    <span className={`tag ${votes.disputed ? 'tag--warn' : ''}`} title={`${votes.label} · ${votes.inFavor} de acuerdo · ${votes.against} en contra`}>
+      {votes.percentAgainst} % en contra
     </span>
   );
 }
@@ -45,7 +48,7 @@ function CaseRow({ item, current, onSelect }) {
       <button type="button" className={`case-row tone-${view.tone}`} aria-current={current} onClick={() => onSelect(item.id)}>
         <span>
           <span className="preview">{view.fragments[0]?.text ?? 'Sin texto'}</span>
-          <span className="chips" style={{ marginTop: 8 }}>
+          <span className="chips case-chips" style={{ marginTop: 8 }}>
             <ReviewTag review={item.revision} />
             <VerificationTag view={view} />
             {item.comparacion === 'discrepan' && <span className="tag tag--warn">Discrepan</span>}
@@ -97,21 +100,23 @@ function list(values) {
 function StandardPreview({ id }) {
   const { data } = useLoad((signal) => adminApi(`/admin/casos/${id}/estandar`, { signal }), [id]);
   if (!data) return null;
-  const cuts = data.recortes.map((cut) => CASE_CUTS[cut]).filter(Boolean);
+  const cuts = [...new Set(data.recortes.map((cut) => CASE_CUTS[cut]).filter(Boolean))];
+  const count = data.fragmentos.length;
+  const details = data.entra ? [
+    `Palabras por fragmento: ${list(data.fragmentos.map(words))}.`,
+    ...cuts,
+    data.cruce_comun === 'desarrollo' ? 'Ya está en el desarrollo de comun_v1: irá siempre a entrenamiento.' : null,
+    data.comprobado_comun ? null : 'No se pudo comparar con comun_v1.',
+  ] : [
+    data.comprobado_comun ? null : 'No se pudo comparar con comun_v1.',
+  ];
+  const title = details.filter(Boolean).join(' ');
   return (
-    <div className={`alert ${data.entra ? 'alert--info' : ''}`} style={{ margin: '0 0 16px' }} role="note">
-      {data.entra ? (
-        <>
-          <strong>Al dataset entraría como {data.fragmentos.length === 1 ? '1 fragmento' : `${data.fragmentos.length} fragmentos`}</strong>
-          {' '}({list(data.fragmentos.map(words))}).
-          {data.cruce_comun === 'desarrollo' && ' Ya está en el desarrollo de comun_v1: irá siempre a entrenamiento.'}
-        </>
-      ) : (
-        <><strong>Quedaría fuera del dataset:</strong> {DATASET_EXCLUDED[data.motivo] ?? data.motivo}. Puedes descartarlo.</>
-      )}
-      {data.entra && cuts.length > 0 && <span className="muted" style={{ display: 'block', marginTop: 4 }}>{cuts.join(' ')}</span>}
-      {!data.comprobado_comun && <span className="muted" style={{ display: 'block', marginTop: 4 }}>No se pudo comparar con comun_v1.</span>}
-    </div>
+    <p className="review-line" title={title || undefined} role="note">
+      {data.entra
+        ? `Entra al entrenamiento · ${count === 1 ? '1 fragmento' : `${count} fragmentos`}`
+        : `No sirve para entrenar: ${DATASET_EXCLUDED[data.motivo] ?? data.motivo}. Conviene descartarlo.`}
+    </p>
   );
 }
 
@@ -216,7 +221,7 @@ function CaseDetail({ id, onChange, onDecided }) {
           <Verdict view={view} />
           <Spectrum view={view} />
         </div>
-        <Fragments fragments={view.fragments} />
+        <ReadText original={original} outputs={data.resultados} fragments={view.fragments} />
       </section>
 
       <section className="panel panel--accent">
@@ -281,10 +286,10 @@ function CaseDetail({ id, onChange, onDecided }) {
 
       <div className="case-criteria">
         {view.models.map((item) => (
-          <ModelPanel key={item.key} model={item} output={data.resultados?.[item.key]} original={original} />
+          <ModelPanel key={item.key} model={item} output={data.resultados?.[item.key]} />
         ))}
         <WebPanel
-          verification={view.verification}
+          verification={view.verification} small
           footer={(
             <VerificationAdmin
               verification={data.verificacion_web} tracking={data.seguimiento_verificacion}

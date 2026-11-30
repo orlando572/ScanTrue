@@ -11,10 +11,17 @@ const STEPS = [
   { title: 'Mira el resultado', text: 'El análisis se publica en esta página para que cualquiera pueda consultarlo. Nunca mostramos quién lo hizo.' },
 ];
 
+const EXTENSION_ZIP = '/scantrue-extension.zip';
+const INSTALL_STEPS = [
+  'Descomprime el archivo .zip en una carpeta.',
+  'En Chrome abre chrome://extensions y activa el «Modo de desarrollador».',
+  'Pulsa «Cargar descomprimida» y elige esa carpeta.',
+];
+
 const CRITERIA_TEXT = [
   { key: 'bilstm', state: 'Disponible', text: 'Lee la noticia de principio a fin, palabra por palabra, y busca formas de redactar típicas de las noticias falsas.' },
-  { key: 'mbert', state: 'Disponible', text: 'Entiende cada palabra según las que la rodean, como lo haría un lector en español. Su opinión es la que más cuenta en el resultado final.' },
-  { key: 'web', state: 'Disponible', text: 'Busca la noticia en fuentes de internet y te dice si es verdadera, falsa, engañosa o si no se pudo comprobar.' },
+  { key: 'mbert', state: 'Disponible', text: 'Entiende cada palabra según las que la rodean. Su opinión es la que más cuenta en el resultado final.' },
+  { key: 'web', state: 'Disponible', text: 'Busca la noticia en sitios de confianza y un modelo de lenguaje juzga lo que encuentra, para decirte si es verdadera, falsa, engañosa o si no se pudo comprobar.' },
 ];
 
 export default function Home({ health }) {
@@ -35,6 +42,7 @@ export default function Home({ health }) {
         <div className="hero-actions">
           <Link className="btn" to="/resultados">Ver resultados</Link>
           <a className="btn btn--ghost" href="#como-funciona">Cómo funciona</a>
+          <a className="btn btn--ghost" href={EXTENSION_ZIP} download>Descargar la extensión</a>
         </div>
         <div className="counters" aria-live="polite">
           <div className="counter"><span className="label">Análisis publicados</span><b><CountUp value={data ? total : null} /></b></div>
@@ -61,6 +69,19 @@ export default function Home({ health }) {
             </article>
           ))}
         </div>
+      </section>
+
+      <section className="section" id="extension">
+        <div className="section-head">
+          <h2 className="display h-page">Instala la extensión</h2>
+          <a className="text-link" href={EXTENSION_ZIP} download>Descargar .zip <span aria-hidden="true">↓</span></a>
+        </div>
+        <article className="panel panel--mark">
+          <h3 className="h-panel">En Chrome, en tres pasos</h3>
+          <ol className="muted ext-steps">
+            {INSTALL_STEPS.map((step) => <li key={step}>{step}</li>)}
+          </ol>
+        </article>
       </section>
 
       <section className="section">

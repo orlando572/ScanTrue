@@ -70,39 +70,55 @@ export function CriteriaList({ view }) {
           <i className="led" />
           <span>{model.name}</span>
           {model.percentage
-            ? <span className="v">{model.percentage}{model.classification ? ` · ${model.classification}` : ''}</span>
+            ? <span className="v">{model.percentage}</span>
             : <span className="off">No disponible</span>}
         </li>
       ))}
-      <li className={view.verification.state === 'none' ? 'is-off' : undefined} style={{ '--c': CRITERIA.web.color }}>
-        <i className="led" />
-        <span>Fuentes</span>
-        <span className={view.verification.state === 'none' ? 'off' : 'v'}>{view.verification.label}</span>
-      </li>
     </ul>
+  );
+}
+
+// Verificación en fuentes, aparte y destacada: es la que comprueba la noticia. El resultado toma el
+// color de su conclusión (verde verdadera, rojo falsa, ámbar engañosa); sin conclusión, apagado.
+const VERIFY_SHORT = { working: 'Comprobando…', failed: 'No disponible', none: 'Sin verificar' };
+
+export function VerifyLine({ verification }) {
+  const done = verification.state === 'done';
+  const tone = done ? verification.tone ?? 'none' : 'none';
+  return (
+    <p className={`verify-line tone-${tone}${done ? '' : ' is-off'}`} title={verification.phrase ?? verification.label}>
+      <span className="label">{CRITERIA.web.name}</span>
+      <b>{done ? verification.label : VERIFY_SHORT[verification.state] ?? verification.label}</b>
+    </p>
   );
 }
 
 const agreementTag = { agree: 'tag--ok', disagree: 'tag--warn', single: '' };
 const chainTag = { ok: 'tag--ok', wait: '', fail: 'tag--fail' };
 
+// «Modelos coinciden / no coinciden». `quiet`: más pequeño y discreto (junto a la barra del resultado).
+export function Agreement({ view, quiet = false }) {
+  return <span className={`tag ${agreementTag[view.agreement.state]}${quiet ? ' tag--quiet' : ''}`}>{view.agreement.label}</span>;
+}
+
 // `chain={false}` oculta el estado del registro en blockchain (la tarjeta pública no lo muestra).
 export function StatusTags({ view, chain = true }) {
   return (
     <>
-      <span className={`tag ${agreementTag[view.agreement.state]}`}>{view.agreement.label}</span>
+      <Agreement view={view} />
       {chain && <span className={`tag ${chainTag[view.chain.state]}`}>{view.chain.label}</span>}
     </>
   );
 }
 
-export function Verdict({ view }) {
+// `agreement`: «Modelos coinciden» bajo la etiqueta, en la misma columna (tarjetas).
+export function Verdict({ view, agreement = false }) {
   return (
     <div className="verdict">
       <span className="pct">{view.level ? view.level.value : '—'}<small> %</small></span>
-      <span>
+      <span className="lvl-col">
         <span className="lvl">{view.level?.label ?? 'Sin resultado unificado'}</span>
-        <span className="label" style={{ display: 'block', marginTop: 4 }}>Probabilidad de ser falsa</span>
+        {agreement && <Agreement view={view} quiet />}
       </span>
     </div>
   );
@@ -122,11 +138,11 @@ export function ResultCard({ view, to }) {
         <Fragments fragments={view.fragments} hidden={view.hiddenFragments} clamp />
       </div>
       <div className="readout">
-        <Verdict view={view} />
+        <Verdict view={view} agreement />
         <Spectrum view={view} />
         <CriteriaList view={view} />
+        <VerifyLine verification={view.verification} />
         <div className="card-foot">
-          <span className="chips"><StatusTags view={view} chain={false} /></span>
           <Link className="btn btn--small card-link" to={to}>Ver detalle</Link>
         </div>
       </div>

@@ -60,3 +60,12 @@ test('la consulta de la API omite vacíos y ordena un rango de fechas invertido'
   assert.deepEqual(query, { desde: '2026-11-01', hasta: '2026-11-10', dominio: 'diario.pe', orden: 'recientes' });
   assert.equal(activeCount({ ...emptyFilters(), desde: '2026-11-10', orden: 'antiguos' }), 1);
 });
+
+test('las etiquetas de los filtros de verificación son claras y no dicen LLM', async () => {
+  const { VERIFICATIONS, ADMIN_VERIFICATIONS } = await import('../src/lib/filters.js');
+  assert.deepEqual(VERIFICATIONS.map((option) => option.value), ['sin_verificar', 'verdadera', 'falsa', 'enganosa', 'no_comprobada']);
+  assert.deepEqual(ADMIN_VERIFICATIONS.slice(VERIFICATIONS.length).map((option) => option.value), ['pendiente', 'en_proceso', 'fallida']);
+  const labels = ADMIN_VERIFICATIONS.map((option) => option.label);
+  assert.equal(new Set(labels).size, labels.length);
+  labels.forEach((label) => assert.doesNotMatch(label, /LLM/));
+});
