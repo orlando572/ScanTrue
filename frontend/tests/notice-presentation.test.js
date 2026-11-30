@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appendUniqueNotices, bellLabel, dropAnalysisNotices, markAllRead, noticesStatus,
-  openNotice, presentNotice, revertRead, unreadBadgeText, unreadLabel,
+  noticeTone, openNotice, presentNotice, revertRead, unreadBadgeText, unreadLabel,
 } from '../src/popup/notice-presentation.js';
 import {
   badgeTextFor, parsePendingNotice, parsePushPayload, resultPhrase, urlBase64ToUint8Array,
@@ -121,4 +121,17 @@ test('resultPhrase saca el resultado de la huella cuando faltan los campos de la
   assert.equal(resultPhrase({ huella: 'admin:aprobado:falsa' }), 'Es falsa según el equipo');
   assert.equal(resultPhrase({ huella: 'llm:completada' }), 'Ya fue verificada');
   assert.equal(resultPhrase(), 'Ya fue verificada');
+});
+
+test('el color del resultado sigue lo que dice el aviso', () => {
+  const tone = (comprobacion, tipo = 'comprobada_llm') => presentNotice({ ...llmNotice, tipo, comprobacion }).tone;
+  assert.equal(tone({ conclusion_llm: 'respaldada' }), 'real');
+  assert.equal(tone({ estado: 'comprobada_admin', etiqueta_admin: 'real' }, 'comprobada_admin'), 'real');
+  assert.equal(tone({ conclusion_llm: 'contradicha' }), 'false');
+  assert.equal(tone({ estado: 'comprobada_admin', etiqueta_admin: 'falsa' }, 'comprobada_admin'), 'false');
+  assert.equal(tone({ conclusion_llm: 'enganosa' }), 'misleading');
+  assert.equal(tone({ conclusion_llm: 'evidencia_insuficiente' }), 'unverified');
+  assert.equal(tone({ conclusion_llm: 'no_comprobada' }), 'unverified');
+  assert.equal(noticeTone('Ya fue verificada'), 'neutral');
+  assert.equal(noticeTone(null), 'neutral');
 });

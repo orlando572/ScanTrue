@@ -13,8 +13,21 @@ export function bellLabel(count) {
   return Number.isInteger(count) && count > 0 ? `Notificaciones, ${unreadLabel(count)}` : 'Notificaciones';
 }
 
+// Color del resultado según lo que dice: verde si es verdadera (fuentes o equipo), rojo si es falsa,
+// naranja si es engañosa y gris si no se pudo comprobar. Otro texto conserva el color de siempre.
+export function noticeTone(conclusion) {
+  if (typeof conclusion !== 'string') return 'neutral';
+  if (conclusion.startsWith('Es verdadera')) return 'real';
+  if (conclusion.startsWith('Es falsa')) return 'false';
+  if (conclusion.startsWith('Es engañosa')) return 'misleading';
+  if (conclusion === 'No se pudo comprobar') return 'unverified';
+  return 'neutral';
+}
+
 export function presentNotice(notice) {
   const admin = notice?.tipo === 'comprobada_admin';
+  // Resultado breve («Es falsa según las fuentes» / «según el equipo»): es lo que dice el aviso.
+  const conclusion = resultPhrase({ tipo: notice?.tipo, check: notice?.comprobacion ?? null });
   const preview = typeof notice?.vista_previa === 'string' && notice.vista_previa.trim() ? notice.vista_previa.trim() : null;
   return {
     id: notice?.id,
@@ -23,8 +36,8 @@ export function presentNotice(notice) {
     preview: preview ?? 'Noticia analizada',
     day: formatDay(notice?.creado_en),
     unread: notice?.leido !== true,
-    // Resultado breve («Es falsa según las fuentes» / «según el equipo»): es lo que dice el aviso.
-    conclusion: resultPhrase({ tipo: notice?.tipo, check: notice?.comprobacion ?? null }),
+    conclusion,
+    tone: noticeTone(conclusion),
   };
 }
 
